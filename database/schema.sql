@@ -153,3 +153,10 @@ CREATE INDEX idx_users_phone        ON users(phone);
 CREATE INDEX idx_hikes_user         ON hikes(uID);
 -- Only hikes not yet closed, ordered by expected return (MH-21).
 CREATE INDEX idx_hikes_active       ON hikes(expected_return) WHERE returned_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS hike_participants (
+  hID INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position > 0),
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  PRIMARY KEY (hID, position)
+) STRICT;
