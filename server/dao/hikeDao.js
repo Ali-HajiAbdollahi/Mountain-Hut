@@ -105,6 +105,19 @@ export function createHikeDao(db) {
         }));
     },
 
+    confirmReturn(hID, uID, returnedAt) {
+      return db.prepare(`UPDATE hikes SET returned_at = ?
+        WHERE hID = ? AND uID = ? AND returned_at IS NULL
+        RETURNING *`).get(returnedAt, hID, uID);
+    },
+
+    listOwnedOpen(uID) {
+      return db.prepare(`SELECT * FROM hikes WHERE uID = ? AND returned_at IS NULL
+        ORDER BY departure_time, hID`).all(uID).map(hike => ({
+          ...hike, waypoints: waypointsForHike.all(hike.hID),
+        }));
+    },
+
     listActive(now) {
       return activeHikes.all(now).map(hike => ({
         ...hike,
