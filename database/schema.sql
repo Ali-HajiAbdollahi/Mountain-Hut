@@ -183,3 +183,11 @@ CREATE TABLE IF NOT EXISTS overdue_alert_acknowledgements (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS idx_alerts_delivery
   ON overdue_alerts(email_state, next_attempt_at);
+
+  CREATE TABLE hike_party_members (
+  hID       INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
+  position  INTEGER NOT NULL CHECK (position > 0),
+  name      TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  phone     TEXT CHECK (phone IS NULL OR length(trim(phone)) > 0),
+  PRIMARY KEY (hID, position)
+) STRICT;
