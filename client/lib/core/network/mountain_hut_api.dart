@@ -394,5 +394,11 @@ class MountainHutApi {
     }
 
 
+  Future<List<Map<String, dynamic>>> myOpenHikes() => _list('/hikes/mine');
+
+  Future<void> confirmSafeArrival(int id) async {
+    await _object('POST', '/hikes/$id/complete', body: {});
+  }
+
   void close() => _client.close();
 }
