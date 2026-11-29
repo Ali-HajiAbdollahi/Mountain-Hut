@@ -50,7 +50,18 @@ export function createHikeDao(db) {
       AND departure_time <= ?
   `);
 
+  function party(hID) {
+    const participants = db.prepare(`SELECT position, name FROM hike_participants
+      WHERE hID = ? ORDER BY position`).all(hID);
+    const partyMembers = partyOfHike.all(hID);
+    const people = participants.length ? participants : partyMembers.map(({position, name}) => ({position, name}));
+    return { participants: people, party_members: partyMembers,
+      party_size: people.length || null };
+  }
+
   return {
+    readParty: party,
+
     atomic: action => transaction(db, action),
 
     insert({ uID, destination, route, departure_time, expected_return }) {
@@ -89,7 +100,7 @@ export function createHikeDao(db) {
         ORDER BY position
       `).all(hID);
 
-      return { ...hike, waypoints, party_members: partyOfHike.all(hID) };
+      return { ...hike, waypoints, ...party(hID) };
     },
 
     // The party of hike hID (MH-72) in order, the hiker who registered it first; the party
@@ -98,25 +109,11 @@ export function createHikeDao(db) {
       return partyOfHike.all(hID);
     },
 
-    listOwnedOpen(uID) {
-      return db.prepare(`SELECT * FROM hikes WHERE uID = ? AND returned_at IS NULL
-        ORDER BY departure_time, hID`).all(uID).map(hike => ({
-          ...hike, waypoints: waypointsForHike.all(hike.hID),
-        }));
-    },
 
-    confirmReturn(hID, uID, returnedAt) {
-      return db.prepare(`UPDATE hikes SET returned_at = ?
-        WHERE hID = ? AND uID = ? AND returned_at IS NULL
-        RETURNING *`).get(returnedAt, hID, uID);
-    },
 
-    listOwnedOpen(uID) {
-      return db.prepare(`SELECT * FROM hikes WHERE uID = ? AND returned_at IS NULL
-        ORDER BY departure_time, hID`).all(uID).map(hike => ({
-          ...hike, waypoints: waypointsForHike.all(hike.hID),
-        }));
-    },
+
+
+
 
     createWithParty(hike, waypoints, participants) {
       return transaction(db, () => {
@@ -132,16 +129,12 @@ export function createHikeDao(db) {
       people.forEach((person, index) => insert.run(hID, index + 1, person.name));
     },
 
-    confirmReturn(hID, uID, returnedAt) {
-      return db.prepare(`UPDATE hikes SET returned_at = ?
-        WHERE hID = ? AND uID = ? AND returned_at IS NULL
-        RETURNING *`).get(returnedAt, hID, uID);
-    },
+
 
     listOwnedOpen(uID) {
       return db.prepare(`SELECT * FROM hikes WHERE uID = ? AND returned_at IS NULL
         ORDER BY departure_time, hID`).all(uID).map(hike => ({
-          ...hike, waypoints: waypointsForHike.all(hike.hID),
+          ...hike, ...party(hike.hID), waypoints: waypointsForHike.all(hike.hID),
         }));
     },
 

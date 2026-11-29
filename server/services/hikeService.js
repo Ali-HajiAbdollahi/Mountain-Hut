@@ -5,6 +5,15 @@ import { HUT_ZONE, slotTime } from '../domain/time.js';
 
 export function createHikeService(hikes) {
   return {
+    details(hID, user) {
+      const hike = hikes.find(hID);
+      if (!hike || (user?.role !== 'employee' &&
+          !(user?.role === 'hiker' && hike.uID === user.uID))) {
+        throw new NotFoundError('Hike not found');
+      }
+      return hike;
+    },
+
     complete(hID, user) {
       if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
       return hikes.atomic(() => {
