@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
-import { ForbiddenError, NotFoundError, ConflictError } from '../errors.js';
+import { ForbiddenError, NotFoundError } from '../errors.js';
 import { hikeInput } from '../domain/hikeInput.js';
-import { HUT_ZONE, slotTime } from '../domain/time.js';
+import { HUT_ZONE } from '../domain/time.js';
 
 export function createHikeService(hikes) {
   return {
@@ -14,6 +14,8 @@ export function createHikeService(hikes) {
       return hike;
     },
 
+    // Closes the hike at the current hut time. Before departure this cancels the hike
+    // (MH-22). Repeating the call returns the hike unchanged.
     complete(hID, user) {
       if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
       return hikes.atomic(() => {
@@ -21,9 +23,6 @@ export function createHikeService(hikes) {
         if (!hike || hike.uID !== user.uID) throw new NotFoundError('Hike not found');
         if (hike.returned_at !== null) return hike;
         const now = DateTime.now().setZone(HUT_ZONE);
-        if (slotTime(hike.departure_time).toMillis() > now.toMillis()) {
-          throw new ConflictError('Hike has not started');
-        }
         hikes.confirmReturn(hID, user.uID, now.toFormat('yyyy-MM-dd HH:mm'));
         return hikes.find(hID);
       });

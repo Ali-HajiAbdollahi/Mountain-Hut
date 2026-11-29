@@ -92,6 +92,8 @@ CREATE TABLE booking_requirements (
 -- Hikes registered by hikers before departure (MH-20), monitored by employees (MH-21).
 -- returned_at NULL => hiker not back yet: the hike is active once departure_time has passed,
 -- and overdue once expected_return has passed.
+-- returned_at set => the hike is closed. If it is earlier than departure_time, the hiker
+-- completed the hike before it started, which means it was cancelled (MH-22).
 CREATE TABLE hikes (
   hID              INTEGER PRIMARY KEY,
   uID              INTEGER NOT NULL REFERENCES users(uID),
@@ -101,8 +103,7 @@ CREATE TABLE hikes (
   expected_return  TEXT    NOT NULL,
   returned_at      TEXT,
   created_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CHECK (expected_return > departure_time),
-  CHECK (returned_at IS NULL OR returned_at >= departure_time)
+  CHECK (expected_return > departure_time)
 ) STRICT;
  
 -- Optional intermediate passage points of a hike, in order.

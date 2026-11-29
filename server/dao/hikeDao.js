@@ -39,15 +39,14 @@ export function createHikeDao(db) {
     WHERE hID = ?
     ORDER BY position
   `);
-  // A single UPDATE, so the first confirmation is never overwritten. The departure
-  // condition keeps the CHECK (returned_at >= departure_time) from failing.
+  // A single UPDATE, so the first confirmation is never overwritten. The time may be before
+  // departure_time: completing a hike before it starts cancels it (MH-22).
   const confirmOwnedReturn = db.prepare(`
     UPDATE hikes
     SET returned_at = ?
     WHERE hID = ?
       AND uID = ?
       AND returned_at IS NULL
-      AND departure_time <= ?
   `);
 
   function party(hID) {
@@ -145,11 +144,12 @@ export function createHikeDao(db) {
       }));
     },
 
-    // Records that the owner is back from hike hID (MH-71). returnedAt is 'YYYY-MM-DD HH:MM'
-    // in hut time. Returns false, changing nothing, if the hike does not exist, belongs to
-    // another user, is already confirmed or has not started yet at returnedAt.
+    // Records that the owner is back from hike hID (MH-71), or has cancelled it when it has
+    // not started yet (MH-22). returnedAt is 'YYYY-MM-DD HH:MM' in hut time. Returns false,
+    // changing nothing, if the hike does not exist, belongs to another user or is already
+    // confirmed.
     confirmReturn(hID, uID, returnedAt) {
-      return confirmOwnedReturn.run(returnedAt, hID, uID, returnedAt).changes > 0;
+      return confirmOwnedReturn.run(returnedAt, hID, uID).changes > 0;
     },
   };
 }
