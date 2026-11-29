@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { requireRole } from '../middleware/auth.js';
+import { pathId, onlyKeys } from '../domain/validation.js';
+import { requireRole, requireLogin } from '../middleware/auth.js';
 
 export function createHikeRouter(service) {
   const router = Router();
@@ -9,8 +10,21 @@ export function createHikeRouter(service) {
     res.status(201).json({ hike });
   });
 
+  router.get('/mine', requireRole('hiker'), (req, res) => {
+    res.json(service.listMine(req.user));
+  });
+
   router.get('/active', requireRole('employee'), (req, res) => {
     res.json(service.listActive(req.user));
+  });
+
+  router.post('/:id/complete', requireRole('hiker'), (req, res) => {
+    onlyKeys(req.body ?? {}, []);
+    res.json({ hike: service.complete(pathId(req.params.id), req.user) });
+  });
+
+  router.get('/:id', requireLogin, (req, res) => {
+    res.json({ hike: service.details(pathId(req.params.id), req.user) });
   });
 
   return router;
