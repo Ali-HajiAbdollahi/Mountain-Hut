@@ -1,10 +1,30 @@
 import { DateTime } from 'luxon';
-import { ForbiddenError } from '../errors.js';
+import { ForbiddenError, NotFoundError, ConflictError } from '../errors.js';
 import { hikeInput } from '../domain/hikeInput.js';
-import { HUT_ZONE } from '../domain/time.js';
+import { HUT_ZONE, slotTime } from '../domain/time.js';
 
 export function createHikeService(hikes) {
   return {
+    complete(hID, user) {
+      if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
+      return hikes.atomic(() => {
+        const hike = hikes.find(hID);
+        if (!hike || hike.uID !== user.uID) throw new NotFoundError('Hike not found');
+        if (hike.returned_at !== null) return hike;
+        const now = DateTime.now().setZone(HUT_ZONE);
+        if (slotTime(hike.departure_time).toMillis() > now.toMillis()) {
+          throw new ConflictError('Hike has not started');
+        }
+        hikes.confirmReturn(hID, user.uID, now.toFormat('yyyy-MM-dd HH:mm'));
+        return hikes.find(hID);
+      });
+    },
+
+    listMine(user) {
+      if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
+      return hikes.listOwnedOpen(user.uID);
+    },
+
     listActive(user) {
       if (user?.role !== 'employee') {
         throw new ForbiddenError('Employee account required');
