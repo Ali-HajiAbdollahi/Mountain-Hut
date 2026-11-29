@@ -44,15 +44,18 @@ export function createHikeService(hikes) {
 
       const input = hikeInput(body);
 
+      const hike = {
+        uID: user.uID,
+        destination: input.destination,
+        route: input.route,
+        departure_time: input.departure_time,
+        expected_return: input.expected_return,
+      };
+      if (input.participants !== undefined) {
+        return hikes.createWithParty(hike, input.waypoints, input.participants);
+      }
       return hikes.atomic(() => {
-        const hID = hikes.insert({
-          uID: user.uID,
-          destination: input.destination,
-          route: input.route,
-          departure_time: input.departure_time,
-          expected_return: input.expected_return,
-        });
-
+        const hID = hikes.insert(hike);
         hikes.addWaypoints(hID, input.waypoints);
         return hikes.find(hID);
       });
