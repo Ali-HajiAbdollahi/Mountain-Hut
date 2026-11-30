@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { pathId, onlyKeys } from '../domain/validation.js';
+import { NotFoundError } from '../errors.js';
 import { requireRole, requireLogin } from '../middleware/auth.js';
 
-export function createHikeRouter(service) {
+export function createHikeRouter(service, alertDao) {
   const router = Router();
 
   router.post('/', requireRole('hiker'), (req, res) => {
@@ -17,6 +18,22 @@ export function createHikeRouter(service) {
   router.get('/active', requireRole('employee'), (req, res) => {
     res.json(service.listActive(req.user));
   });
+
+  if (alertDao) {
+    router.get('/alerts', requireRole('employee'), (req, res) => {
+      const { after } = req.query;
+      const cursor = after === undefined || after === '0' ? 0 : pathId(after);
+      res.json(alertDao.listForEmployee(req.user.uID, cursor));
+    });
+
+    router.post('/alerts/:id/ack', requireRole('employee'), (req, res) => {
+      onlyKeys(req.body ?? {}, []);
+      if (!alertDao.acknowledge(pathId(req.params.id), req.user.uID)) {
+        throw new NotFoundError('Overdue alert not found');
+      }
+      res.status(204).end();
+    });
+  }
 
   router.post('/:id/complete', requireRole('hiker'), (req, res) => {
     onlyKeys(req.body ?? {}, []);
