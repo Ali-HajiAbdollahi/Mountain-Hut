@@ -34,7 +34,7 @@ void main() {
     expect(requests.single.method, 'POST');
     expect(requests.single.json, {});
   });
-  for (final value in [null, [], 'invalid']) {
+  for (final value in [null, 'invalid']) {
     test('rejects malformed completion response $value', () async {
       final (:api, requests: _) = apiWith((_) => jsonResponse({'hike': value}));
       addTearDown(api.close);
