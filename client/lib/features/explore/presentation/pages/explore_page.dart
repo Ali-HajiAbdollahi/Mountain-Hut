@@ -33,6 +33,7 @@ class _ExplorePageState extends State<ExplorePage> {
   bool _isCheckingAvailability = false;
   bool _isLoadingSlots = true;
   bool _isHikerSignedIn = false;
+  int _hikesRefreshToken = 0;
   String? _errorMessage;
   String? _slotsErrorMessage;
   Map<String, dynamic>? _availability;
@@ -258,6 +259,14 @@ class _ExplorePageState extends State<ExplorePage> {
     );
   }
 
+  /// Reloads "My Hikes" when the hiker comes back, so a new hike shows up.
+  Future<void> _openHikeRegistration() async {
+    await Navigator.of(
+      context,
+    ).push(AppNavigation.hikeRegistration(api: widget.api));
+    if (mounted) setState(() => _hikesRefreshToken++);
+  }
+
   void _openBooking() {
     final slot = _selectedSlotDetails;
     final slotId = _intValue(slot?['tsID']);
@@ -445,9 +454,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 const SizedBox(height: AppConstants.spacingMd),
                 if (_isHikerSignedIn)
                   FilledButton.icon(
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).push(AppNavigation.hikeRegistration(api: widget.api)),
+                    onPressed: _openHikeRegistration,
                     icon: const Icon(Icons.hiking, size: 18),
                     label: const Text('Register a Planned Hike'),
                   )
@@ -474,7 +481,7 @@ class _ExplorePageState extends State<ExplorePage> {
         // Hikes are kept apart from the table bookings (MH-153).
         if (_isHikerSignedIn) ...[
           const SizedBox(height: AppConstants.spacingMd),
-          MyHikesSection(api: widget.api),
+          MyHikesSection(api: widget.api, refreshToken: _hikesRefreshToken),
         ],
       ],
     );

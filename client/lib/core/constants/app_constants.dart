@@ -2,6 +2,7 @@ class AppConstants {
   const AppConstants._();
 
   static const String appName = 'Mountain Hut';
+  static const String emptyValue = '—';
   static const double spacingXs = 4;
   static const double spacingSm = 8;
   static const double spacingMd = 16;

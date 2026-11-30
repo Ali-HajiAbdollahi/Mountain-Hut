@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/utils/validators.dart';
 import '../../domain/entities/hike_draft.dart';
 import '../widgets/passage_points_field.dart';
@@ -37,16 +38,7 @@ class _HikeRegistrationPageState extends State<HikeRegistrationPage> {
     super.dispose();
   }
 
-  String _fmtDt(DateTime dt) {
-    final date =
-        '${dt.day.toString().padLeft(2, '0')}/'
-        '${dt.month.toString().padLeft(2, '0')}/'
-        '${dt.year}';
-    final time =
-        '${dt.hour.toString().padLeft(2, '0')}:'
-        '${dt.minute.toString().padLeft(2, '0')}';
-    return '$date $time';
-  }
+  String _fmtDt(DateTime dt) => AppDateFormat.dateTime(dt);
 
   Future<void> _pickDateTime({required bool isDeparture}) async {
     final initial = isDeparture ? _departureTime : _expectedReturn;

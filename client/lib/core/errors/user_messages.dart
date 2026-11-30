@@ -1,0 +1,22 @@
+/// Plain-language texts shown to users when something goes wrong.
+class UserMessages {
+  const UserMessages._();
+
+  static const String generic = 'Something went wrong. Please try again.';
+  static const String network =
+      "We couldn't reach the server. Check your connection and try again.";
+  static const String timeout =
+      'The server is taking too long to respond. Please try again in a moment.';
+  static const String sessionExpired =
+      'Your session has expired. Please sign in again.';
+  static const String forbidden =
+      "You don't have permission to do this with your account.";
+  static const String busy =
+      'The service is busy right now. Please try again in a moment.';
+  static const String serverError =
+      'Something went wrong on our side. Please try again later.';
+  static const String conflict =
+      'Your hike has changed in the meantime. Refresh your hikes and try again.';
+  static const String invalidResponse =
+      'We received an unexpected answer from the server. Please try again.';
+}
