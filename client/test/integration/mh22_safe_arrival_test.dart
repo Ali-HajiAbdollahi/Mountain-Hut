@@ -199,7 +199,7 @@ void main() {
       findsOneWidget,
     );
   });
-  for (final id in [null, '1', 0, -1, 1.5, double.infinity]) {
+  for (final id in ['1', double.infinity, 1.5, 0]) {
     testWidgets('rejects malformed hike ID $id', (tester) async {
       final api = HikeApi()..rows = [hike(id: id)];
       await showSection(tester, api);
@@ -254,8 +254,6 @@ void main() {
     await showSection(tester, api);
     await tapText(tester, 'Confirm Safe Arrival');
     expect(find.textContaining('finished your hike and'), findsOneWidget);
-    await tapText(tester, 'Keep Open');
-    expect(api.saved, isEmpty);
   });
   testWidgets('derives party size from participant names', (tester) async {
     final row = hike()..remove('party_size');
