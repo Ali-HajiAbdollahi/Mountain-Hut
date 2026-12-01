@@ -59,3 +59,97 @@ describe('MH-22 completion and cancellation', () => {
     expect(ctx.hikeDao.find(hID).returned_at).toBeNull();
   });
 });
+
+describe('MH-22 effects on the hikes monitored by the employees', () => {
+  let staff;
+  const complete = id => agent.post(`/api/hikes/${id}/complete`).send({});
+  const activeIDs = async () => (await staff.get('/api/hikes/active')).body.map(h => h.hID);
+  const startedHike = () => ctx.db.prepare('UPDATE hikes SET departure_time = ? WHERE hID = ?')
+    .run('2026-12-01 06:00', hID);
+
+  beforeEach(async () => {
+    staff = await loginAs(ctx, 'elena@hut.it');
+  });
+
+  it('a cancelled hike never becomes active, even after its departure time', async () => {
+    expect((await complete(hID)).status).toBe(200);
+    vi.setSystemTime(new Date('2026-12-02T09:00:00Z')); // 2 Dec, 10:00 Rome: after the departure
+    staff = await loginAs(ctx, 'elena@hut.it'); // the previous session lasted 8 hours
+    expect(await activeIDs()).toEqual([]);
+  });
+
+  it('a hike disappears from the active hikes once the hiker confirms the arrival', async () => {
+    startedHike();
+    expect(await activeIDs()).toEqual([hID]);
+    expect((await complete(hID)).status).toBe(200);
+    expect(await activeIDs()).toEqual([]);
+  });
+
+  it('only removes the confirmed hike from the active hikes', async () => {
+    startedHike();
+    const other = ctx.hikeDao.insert({
+      uID: user.uID, destination: 'Pass', route: 'Scree',
+      departure_time: '2026-12-01 07:00', expected_return: '2026-12-01 19:00',
+    });
+    await complete(hID);
+    expect(await activeIDs()).toEqual([other]);
+  });
+
+  it('confirms the arrival of a hike that is already overdue', async () => {
+    ctx.db.prepare('UPDATE hikes SET departure_time = ?, expected_return = ? WHERE hID = ?')
+      .run('2026-11-30 08:00', '2026-11-30 18:00', hID);
+    expect(await activeIDs()).toEqual([hID]);
+    const res = await complete(hID);
+    expect(res.status).toBe(200);
+    expect(res.body.hike.returned_at).toBe('2026-12-01 08:00');
+    expect(await activeIDs()).toEqual([]);
+  });
+
+  it('keeps the first arrival time when the hiker confirms twice after departure', async () => {
+    startedHike();
+    const first = await complete(hID);
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+    const again = await complete(hID);
+    expect(again.status).toBe(200);
+    expect(again.body.hike.returned_at).toBe(first.body.hike.returned_at);
+  });
+
+  it('tells a cancellation from an arrival by comparing returned_at with departure_time', async () => {
+    const cancelled = (await complete(hID)).body.hike;
+    expect(cancelled.returned_at < cancelled.departure_time).toBe(true);
+
+    const arrivedID = ctx.hikeDao.insert({
+      uID: user.uID, destination: 'Pass', route: 'Scree',
+      departure_time: '2026-12-01 06:00', expected_return: '2026-12-01 19:00',
+    });
+    const arrived = (await complete(arrivedID)).body.hike;
+    expect(arrived.returned_at >= arrived.departure_time).toBe(true);
+  });
+
+  it('does not let another hiker complete the hike', async () => {
+    addHiker(ctx, { name: 'Sara Verdi', email: 'sara@mail.it', phone: '3339998888' });
+    const sara = await loginAs(ctx, 'sara@mail.it');
+    expect((await sara.post(`/api/hikes/${hID}/complete`).send({})).status).toBe(404);
+    expect(ctx.hikeDao.find(hID).returned_at).toBeNull();
+    expect((await agent.get('/api/hikes/mine')).body.map(h => h.hID)).toEqual([hID]);
+  });
+});
+
+describe('MH-22 hike DAO confirmReturn', () => {
+  it('saves the time once and never overwrites it', () => {
+    expect(ctx.hikeDao.confirmReturn(hID, user.uID, '2026-12-01 08:00')).toBe(true);
+    expect(ctx.hikeDao.confirmReturn(hID, user.uID, '2026-12-01 09:00')).toBe(false);
+    expect(ctx.hikeDao.find(hID).returned_at).toBe('2026-12-01 08:00');
+  });
+
+  it('changes nothing for a hike of another user or a hike that does not exist', () => {
+    expect(ctx.hikeDao.confirmReturn(hID, user.uID + 100, '2026-12-01 08:00')).toBe(false);
+    expect(ctx.hikeDao.confirmReturn(999999, user.uID, '2026-12-01 08:00')).toBe(false);
+    expect(ctx.hikeDao.find(hID).returned_at).toBeNull();
+  });
+
+  it('accepts a time before the departure, which records a cancellation', () => {
+    expect(ctx.hikeDao.confirmReturn(hID, user.uID, '2026-12-01 07:00')).toBe(true);
+    expect(ctx.hikeDao.find(hID).returned_at).toBe('2026-12-01 07:00');
+  });
+});
