@@ -14,6 +14,7 @@ import '../../features/account/presentation/pages/account_page.dart';
 import '../../features/staff_portal/presentation/pages/active_hikes_page.dart';
 import '../../features/staff_portal/presentation/pages/staff_dashboard_page.dart';
 import '../../features/hike_registration/presentation/pages/hike_registration_page.dart';
+import '../../features/staff_portal/presentation/pages/occupancy_dashboard_page.dart';
 
 class AppNavigation {
   const AppNavigation._();
@@ -171,6 +172,19 @@ class AppNavigation {
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (context, animation, secondaryAnimation) =>
           HikeRegistrationPage(api: api),
+    );
+  }
+
+    static Route<void> occupancyDashboard({
+    required AuthRepository authRepository,
+    required MountainHutApi api,
+  }) {
+    return PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          OccupancyDashboardPage(
+              authRepository: authRepository, api: api),
     );
   }
 }

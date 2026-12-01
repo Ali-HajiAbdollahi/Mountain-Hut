@@ -418,5 +418,22 @@ class MountainHutApi {
     return hike;
   }
 
+    Future<Map<String, dynamic>> occupancy(String date, {String period = 'day'}) =>
+      _object('GET', ApiEndpoints.occupancy,
+          query: {'date': date, 'period': period});
+
+  Future<List<Map<String, dynamic>>> hikeAlerts({int after = 0}) async {
+    final data = await _request('GET', ApiEndpoints.hikeAlerts,
+        query: {'after': after.toString()});
+    if (data is! Map || data['alerts'] is! List) {
+      throw const ApiException(200, 'INVALID_RESPONSE', 'Expected alerts array.');
+    }
+    return (data['alerts'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> acknowledgeHikeAlert(int id) async {
+    await _request('POST', ApiEndpoints.hikeAlertAck(id));
+  }
+
   void close() => _client.close();
 }
