@@ -11,9 +11,14 @@ import { createAuthService } from './services/authService.js';
 import { createStaffBookingService } from './services/staffBookingService.js';
 import { createStaffBookingRouter } from './routes/staffBookingRoutes.js';
 import { createHikeDao } from './dao/hikeDao.js';
+import { createOverdueAlertDao } from './dao/overdueAlertDao.js';
 import { createHikeService } from './services/hikeService.js';
 import { createHikeRouter } from './routes/hikeRoutes.js';
+import { readOverdueAlertConfig } from './services/overdueAlertConfig.js';
+import { deliverDueAlertEmails, generateDueAlerts } from './services/overdueAlertService.js';
+import { startOverdueAlertScheduler } from './services/overdueAlertScheduler.js';
 
+const overdueConfig = readOverdueAlertConfig();
 const db = openDb();
 db.exec('PRAGMA busy_timeout = 5000');
 
@@ -39,17 +44,30 @@ const staffService = createStaffBookingService(
 const staffBookingRouter = createStaffBookingRouter(staffService);
 const hikeDao = createHikeDao(db);
 const hikeService = createHikeService(hikeDao);
-const hikeRouter = createHikeRouter(hikeService);
+const alertDao = createOverdueAlertDao(db);
+const hikeRouter = createHikeRouter(hikeService, alertDao);
 const port = Number(process.env.PORT || 3001);
 const server = createApp(db, { bookingRouter, staffBookingRouter, hikeRouter, mail }).listen(port, () => {
   console.log(`API listening on port ${port}`);
 });
 
-function shutdown() {
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
+const overdueScheduler = startOverdueAlertScheduler(async signal => {
+  try {
+    generateDueAlerts(alertDao);
+  } finally {
+    await deliverDueAlertEmails({ alertDao, hikeDao, mail, config: overdueConfig }, { signal });
+  }
+}, overdueConfig.intervalMs);
+
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await Promise.all([
+    overdueScheduler.stop(),
+    new Promise(resolve => server.close(resolve)),
+  ]);
+  db.close();
 }
 
 process.on('SIGINT', shutdown);

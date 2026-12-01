@@ -1,3 +1,4 @@
+import { slotTime } from '../domain/time.js';
 import { transaction } from './transaction.js';
 
 export function createHikeDao(db) {
@@ -26,6 +27,12 @@ export function createHikeDao(db) {
     WHERE h.departure_time <= ?
       AND h.returned_at IS NULL
     ORDER BY h.expected_return, h.hID
+  `);
+  const unreturnedHikes = db.prepare(`
+    SELECT hID, expected_return
+    FROM hikes
+    WHERE returned_at IS NULL
+    ORDER BY expected_return, hID
   `);
   const waypointsForHike = db.prepare(`
     SELECT position, name
@@ -142,6 +149,12 @@ export function createHikeDao(db) {
         ...hike,
         waypoints: waypointsForHike.all(hike.hID),
       }));
+    },
+
+    listOverdue(nowMs = Date.now()) {
+      return unreturnedHikes.all().filter(hike =>
+        slotTime(hike.expected_return).toMillis() < nowMs,
+      );
     },
 
     // Records that the owner is back from hike hID (MH-71), or has cancelled it when it has

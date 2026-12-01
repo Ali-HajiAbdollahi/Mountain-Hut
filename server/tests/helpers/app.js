@@ -14,6 +14,7 @@ import { createBookingService } from '../../services/bookingService.js';
 import { createBookingChangeService } from '../../services/bookingChangeService.js';
 import { createStaffBookingService } from '../../services/staffBookingService.js';
 import { createHikeDao } from '../../dao/hikeDao.js';
+import { createOverdueAlertDao } from '../../dao/overdueAlertDao.js';
 import { createHikeService } from '../../services/hikeService.js';
 import { createBookingRouter } from '../../routes/bookingRoutes.js';
 import { createStaffBookingRouter } from '../../routes/staffBookingRoutes.js';
@@ -62,9 +63,10 @@ export function createTestContext() {
     createStaffBookingService(users, bookingDao, slotDao, auth),
   );
   const hikeDao = createHikeDao(db);
-  const hikeRouter = createHikeRouter(createHikeService(hikeDao));
+  const alertDao = createOverdueAlertDao(db);
+  const hikeRouter = createHikeRouter(createHikeService(hikeDao), alertDao);
   const app = createApp(db, { bookingRouter, staffBookingRouter, hikeRouter, mail });
-  return { db, app, mail, auth, hikeDao };
+  return { db, app, mail, auth, hikeDao, alertDao };
 }
 
 // Registers a hiker through the real auth service and returns the public profile
