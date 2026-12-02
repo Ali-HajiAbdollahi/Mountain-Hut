@@ -8,10 +8,15 @@ export function partyInput(value) {
     throw new ValidationError('participants must contain 1 to 100 people');
   }
   return value.map(person => {
-    onlyKeys(person, ['name']);
+    onlyKeys(person, ['name', 'phone']);
     if (typeof person.name !== 'string' || !person.name.trim() || person.name.trim().length > 200) {
       throw new ValidationError('Participant name must contain 1 to 200 characters');
     }
-    return { name: person.name.trim() };
+    if (person.phone != null &&
+        (typeof person.phone !== 'string' || person.phone.trim().length > 50)) {
+      throw new ValidationError('Participant phone must be at most 50 characters');
+    }
+    const phone = person.phone?.trim();
+    return { name: person.name.trim(), ...(phone ? { phone } : {}) };
   });
 }

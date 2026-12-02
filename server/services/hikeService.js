@@ -59,6 +59,7 @@ export function createHikeService(hikes) {
         departure_time: input.departure_time,
         expected_return: input.expected_return,
       };
+      if (input.party_size !== undefined) hike.party_size = input.party_size;
       if (input.participants !== undefined) {
         return hikes.createWithParty(hike, input.waypoints, input.participants);
       }

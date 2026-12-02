@@ -92,6 +92,36 @@ describe('POST /api/hikes with participants', () => {
     expect(res.status).toBe(201);
     expect(res.body.hike).toMatchObject({ participants: [], party_size: null });
   });
+
+  it('stores a size without names and a partial list with optional phone', async () => {
+    const sizeOnly = await register(marco, { party_size: 5 });
+    expect(sizeOnly.body.hike).toMatchObject({ party_size: 5, participants: [] });
+    const partial = await register(marco, { party_size: 5, participants: [
+      { name: ' Marco ', phone: ' 123 ' }, { name: 'Sara', phone: ' ' },
+    ] });
+    expect(partial.status).toBe(201);
+    const expected = { party_size: 5, participants: [
+      { position: 1, name: 'Marco', phone: '123' }, { position: 2, name: 'Sara' },
+    ] };
+    expect(partial.body.hike).toMatchObject(expected);
+    const hID = partial.body.hike.hID;
+    expect((await marco.get(`/api/hikes/${hID}`)).body.hike).toMatchObject(expected);
+    expect((await marco.get('/api/hikes/mine')).body.find(h => h.hID === hID)).toMatchObject(expected);
+    expect((await marco.post(`/api/hikes/${hID}/complete`).send({})).body.hike).toMatchObject(expected);
+  });
+
+  it('does not count the legacy backfilled owner as known party information', async () => {
+    const hID = (await register(marco, {})).body.hike.hID;
+    ctx.db.prepare('INSERT INTO hike_party_members (hID, position, name) VALUES (?, 1, ?)').run(hID, 'Marco');
+    expect((await marco.get(`/api/hikes/${hID}`)).body.hike)
+      .toMatchObject({ party_size: null, participants: [], party_members: [{ name: 'Marco' }] });
+  });
+
+  it('reads the number of older participant rows when no size was stored', async () => {
+    const hID = (await register(marco, {})).body.hike.hID;
+    ctx.db.prepare('INSERT INTO hike_participants (hID, position, name) VALUES (?, 1, ?)').run(hID, 'Sara');
+    expect((await marco.get(`/api/hikes/${hID}`)).body.hike.party_size).toBe(1);
+  });
 });
 
 describe('POST /api/hikes — invalid participants', () => {
@@ -102,9 +132,15 @@ describe('POST /api/hikes — invalid participants', () => {
     ['a blank name', { participants: people('Marco', '   ') }],
     ['a name that is not a string', { participants: [{ name: 42 }] }],
     ['a name longer than 200 characters', { participants: people('a'.repeat(201)) }],
-    ['an unexpected participant field', { participants: [{ name: 'Marco', phone: '3331112222' }] }],
+    ['an unexpected participant field', { participants: [{ name: 'Marco', notes: 'hello' }] }],
+    ['a phone that is not a string', { participants: [{ name: 'Marco', phone: 123 }] }],
+    ['a phone longer than 50 characters', { participants: [{ name: 'Marco', phone: 'a'.repeat(51) }] }],
     ['participants that are not a list', { participants: 'Marco, Sara' }],
-    ['a party size sent by the client', { participants: people('Marco'), party_size: 1 }],
+    ['a party size below the number of participants', { participants: people('Marco', 'Sara'), party_size: 1 }],
+    ['a zero party size', { party_size: 0 }],
+    ['a party size over 100', { party_size: 101 }],
+    ['a fractional party size', { party_size: 1.5 }],
+    ['a null party size', { party_size: null }],
   ])('answers 400 for %s and registers nothing', async (_, body) => {
     const res = await register(marco, body);
     expect(res.status).toBe(400);

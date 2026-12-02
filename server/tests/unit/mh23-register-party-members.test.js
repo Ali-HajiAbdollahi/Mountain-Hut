@@ -66,11 +66,20 @@ describe('partyInput', () => {
   });
 
   it.each([
-    ['an unexpected field', [{ name: 'Marco', phone: '3331112222' }]],
+    ['an unexpected field', [{ name: 'Marco', notes: 'hello' }]],
     ['a participant that is not an object', ['Marco']],
     ['a participant that is null', [null]],
   ])('rejects %s', (_, value) => {
     expect(() => partyInput(value)).toThrow(ValidationError);
+  });
+
+  it('trims optional phone numbers and omits blank or null values', () => {
+    expect(partyInput([{ name: ' Marco ', phone: ' 123 ' }, { name: 'Sara', phone: '  ' },
+      { name: 'Luca', phone: null }])).toEqual([{ name: 'Marco', phone: '123' }, ...people('Sara', 'Luca')]);
+  });
+
+  it.each([123, 'x'.repeat(51)])('rejects invalid phone %j', phone => {
+    expect(() => partyInput([{ name: 'Marco', phone }])).toThrow(ValidationError);
   });
 });
 
@@ -85,10 +94,21 @@ describe('hikeInput with participants', () => {
     expect(hikeInput(hike, NOW).participants).toBeUndefined();
   });
 
-  it('rejects a party size sent by the client: the size comes from the list', () => {
-    expect(() => hikeInput({ ...hike, party_size: 3 }, NOW)).toThrow('Unexpected field');
+  it('accepts a separate party size and derives it for older clients', () => {
+    expect(hikeInput({ ...hike, party_size: 5, participants: people('Marco', 'Sara') }, NOW).party_size).toBe(5);
+    expect(hikeInput({ ...hike, party_size: 5 }, NOW).party_size).toBe(5);
+    expect(hikeInput({ ...hike, participants: people('Marco') }, NOW).party_size).toBe(1);
+    expect(hikeInput(hike, NOW).party_size).toBeUndefined();
   });
 
+  it.each([0, 101, 1.5, '2', null])('rejects invalid party size %j', party_size => {
+    expect(() => hikeInput({ ...hike, party_size }, NOW)).toThrow(ValidationError);
+  });
+
+  it('rejects more participants than the stated size', () => {
+    expect(() => hikeInput({ ...hike, party_size: 1, participants: people('Marco', 'Sara') }, NOW))
+      .toThrow(ValidationError);
+  });
   it('rejects invalid participants', () => {
     expect(() => hikeInput({ ...hike, participants: [] }, NOW)).toThrow(ValidationError);
   });
@@ -115,7 +135,7 @@ describe('hikeService.create with participants', () => {
       { ...hike, waypoints: [{ name: 'Viso Mozzo' }], participants: people('Marco', 'Sara') }, marco);
     expect(result).toEqual({ hID: 1 });
     expect(dao.createWithParty).toHaveBeenCalledWith(
-      { uID: 7, ...hike }, [{ name: 'Viso Mozzo' }], people('Marco', 'Sara'));
+      { uID: 7, ...hike, party_size: 2 }, [{ name: 'Viso Mozzo' }], people('Marco', 'Sara'));
     expect(dao.insert).not.toHaveBeenCalled();
     vi.useRealTimers();
   });

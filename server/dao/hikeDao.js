@@ -4,8 +4,8 @@ import { transaction } from './transaction.js';
 export function createHikeDao(db) {
   const insertHike = db.prepare(`
     INSERT INTO hikes
-      (uID, destination, route, departure_time, expected_return)
-    VALUES (?, ?, ?, ?, ?)
+      (uID, destination, route, departure_time, expected_return, party_size)
+    VALUES (?, ?, ?, ?, ?, ?)
   `);
   const insertWaypoint = db.prepare(`
     INSERT INTO hike_waypoints (hID, position, name)
@@ -57,12 +57,13 @@ export function createHikeDao(db) {
   `);
 
   function party(hID) {
-    const participants = db.prepare(`SELECT position, name FROM hike_participants
-      WHERE hID = ? ORDER BY position`).all(hID);
+    const participants = db.prepare(`SELECT position, name, phone FROM hike_participants
+      WHERE hID = ? ORDER BY position`).all(hID).map(({ position, name, phone }) =>
+      phone === null ? { position, name } : { position, name, phone });
     const partyMembers = partyOfHike.all(hID);
-    const people = participants.length ? participants : partyMembers.map(({position, name}) => ({position, name}));
-    return { participants: people, party_members: partyMembers,
-      party_size: people.length || null };
+    const hike = db.prepare('SELECT party_size FROM hikes WHERE hID = ?').get(hID);
+    return { participants, party_members: partyMembers,
+      party_size: hike?.party_size ?? (participants.length || null) };
   }
 
   return {
@@ -70,13 +71,14 @@ export function createHikeDao(db) {
 
     atomic: action => transaction(db, action),
 
-    insert({ uID, destination, route, departure_time, expected_return }) {
+    insert({ uID, destination, route, departure_time, expected_return, party_size }) {
       return Number(insertHike.run(
         uID,
         destination,
         route,
         departure_time,
         expected_return,
+        party_size ?? null,
       ).lastInsertRowid);
     },
 
@@ -131,8 +133,8 @@ export function createHikeDao(db) {
     },
 
     addParticipants(hID, people) {
-      const insert = db.prepare('INSERT INTO hike_participants (hID, position, name) VALUES (?, ?, ?)');
-      people.forEach((person, index) => insert.run(hID, index + 1, person.name));
+      const insert = db.prepare('INSERT INTO hike_participants (hID, position, name, phone) VALUES (?, ?, ?, ?)');
+      people.forEach((person, index) => insert.run(hID, index + 1, person.name, person.phone ?? null));
     },
 
 
