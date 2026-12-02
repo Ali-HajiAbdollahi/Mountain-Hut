@@ -19,7 +19,10 @@ class StaffDashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('DINING')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('DINING'),
+      ),
       body: StaffPortalBody(api: api),
       bottomNavigationBar: AppBottomNavigation(
         role: AppNavigationRole.employee,

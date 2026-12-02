@@ -21,7 +21,10 @@ class ActiveHikesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ACTIVE HIKES')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('ACTIVE HIKES'),
+      ),
       body: ActiveHikesSection(api: api),
       bottomNavigationBar: AppBottomNavigation(
         role: AppNavigationRole.employee,

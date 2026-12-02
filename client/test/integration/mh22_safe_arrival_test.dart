@@ -79,7 +79,15 @@ void main() {
     expect(find.text('In Progress'), findsOneWidget);
     expect(find.text('East ridge'), findsOneWidget);
     expect(find.text('1. Pass'), findsOneWidget);
-    expect(find.text('Marco, Sara'), findsOneWidget);
+    expect(find.text('Marco'), findsOneWidget);
+    expect(find.text('Sara'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MyHikeCard),
+        matching: find.byIcon(Icons.person_outline),
+      ),
+      findsNWidgets(2),
+    );
     await tapText(tester, 'Confirm Safe Arrival');
     expect(find.text('Confirm safe arrival?'), findsOneWidget);
     expect(api.saved, isEmpty);
@@ -259,7 +267,21 @@ void main() {
     final row = hike()..remove('party_size');
     final api = HikeApi()..rows = [row];
     await showSection(tester, api);
-    expect(find.text('PARTICIPANTS · 2'), findsOneWidget);
+    expect(find.text('PARTY MEMBERS · 2'), findsOneWidget);
+  });
+  testWidgets('shows a known size with no details or a partial list', (tester) async {
+    final row = hike()
+      ..['party_size'] = 5
+      ..['participants'] = <Map<String, dynamic>>[];
+    final api = HikeApi()..rows = [row];
+    await showSection(tester, api);
+    expect(find.text('PARTY MEMBERS · 5'), findsOneWidget);
+    expect(find.text('No member details provided'), findsOneWidget);
+
+    row['participants'] = [{'name': 'Sara', 'phone': '123'}];
+    await showSection(tester, api, token: 1);
+    expect(find.text('1 of 5 listed'), findsOneWidget);
+    expect(find.text('Sara · 123'), findsOneWidget);
   });
   testWidgets('handles optional fields and disables upcoming action', (
     tester,

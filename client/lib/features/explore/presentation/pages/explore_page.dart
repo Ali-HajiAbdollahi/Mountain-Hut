@@ -459,7 +459,7 @@ class _ExplorePageState extends State<ExplorePage> {
                     label: const Text('Register a Planned Hike'),
                   )
                 else ...[
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     onPressed: () => _openAuth(AuthContext.directAccess),
                     icon: const Icon(Icons.login, size: 18),
                     label: const Text('Sign in to register a hike'),
