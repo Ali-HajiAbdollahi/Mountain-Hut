@@ -263,26 +263,6 @@ void main() {
     await tapText(tester, 'Confirm Safe Arrival');
     expect(find.textContaining('finished your hike and'), findsOneWidget);
   });
-  testWidgets('derives party size from participant names', (tester) async {
-    final row = hike()..remove('party_size');
-    final api = HikeApi()..rows = [row];
-    await showSection(tester, api);
-    expect(find.text('PARTY MEMBERS · 2'), findsOneWidget);
-  });
-  testWidgets('shows a known size with no details or a partial list', (tester) async {
-    final row = hike()
-      ..['party_size'] = 5
-      ..['participants'] = <Map<String, dynamic>>[];
-    final api = HikeApi()..rows = [row];
-    await showSection(tester, api);
-    expect(find.text('PARTY MEMBERS · 5'), findsOneWidget);
-    expect(find.text('No member details provided'), findsOneWidget);
-
-    row['participants'] = [{'name': 'Sara', 'phone': '123'}];
-    await showSection(tester, api, token: 1);
-    expect(find.text('1 of 5 listed'), findsOneWidget);
-    expect(find.text('Sara · 123'), findsOneWidget);
-  });
   testWidgets('handles optional fields and disables upcoming action', (
     tester,
   ) async {

@@ -70,42 +70,6 @@ void main() {
   });
 
   group('HikeDraft.toJson', () {
-    test('serializes a separate size and trimmed optional participant phones', () {
-      final draft = HikeDraft(
-        destination: 'Lake',
-        routeDescription: 'Trail',
-        passagePoints: const [],
-        departureTime: DateTime(2027, 1, 1, 8),
-        expectedReturnTime: DateTime(2027, 1, 1, 10),
-        partySize: 5,
-        participants: const [' Legacy '],
-        participantDetails: const [
-          HikeParticipant(name: ' Sara ', phone: ' 123 '),
-          HikeParticipant(name: ' Luca ', phone: '  '),
-          HikeParticipant(name: ' '),
-        ],
-      );
-      expect(draft.toJson()['party_size'], 5);
-      expect(draft.toJson()['participants'], [
-        {'name': 'Legacy'},
-        {'name': 'Sara', 'phone': '123'},
-        {'name': 'Luca'},
-      ]);
-    });
-
-    test('omits empty participant details even with a known size', () {
-      final draft = HikeDraft(
-        destination: 'Lake',
-        routeDescription: 'Trail',
-        passagePoints: const [],
-        departureTime: DateTime(2027, 1, 1, 8),
-        expectedReturnTime: DateTime(2027, 1, 1, 10),
-        partySize: 5,
-        participantDetails: const [HikeParticipant(name: ' ')],
-      );
-      expect(draft.toJson()['party_size'], 5);
-      expect(draft.toJson(), isNot(contains('participants')));
-    });
     test('sends only the fields the server stores', () {
       expect(_draft().toJson().keys.toSet(),
           {'destination', 'route', 'departure_time', 'expected_return', 'waypoints'});

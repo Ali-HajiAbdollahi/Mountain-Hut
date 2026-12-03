@@ -56,6 +56,8 @@ class FakeApi extends Fake implements MountainHutApi {
   List<Map<String, dynamic>> activeHikes = [];
   Object? activeHikesError;
   Completer<void>? activeHikesGate;
+  Map<int, Map<String, dynamic>> hikeDetailsById = {};
+  Object? hikeDetailsError;
 
   Iterable<Call> called(String method) => calls.where((c) => c.method == method);
 
@@ -96,6 +98,15 @@ class FakeApi extends Fake implements MountainHutApi {
     if (activeHikesGate != null) await activeHikesGate!.future;
     if (activeHikesError != null) throw activeHikesError!;
     return [...activeHikes];
+  }
+
+  @override
+  Future<Map<String, dynamic>> hikeDetails(int id) async {
+    calls.add(Call('hikeDetails', {'id': id}));
+    if (hikeDetailsError != null) throw hikeDetailsError!;
+    final hike = hikeDetailsById[id];
+    if (hike == null) throw const ApiException(404, 'NOT_FOUND', 'Hike not found');
+    return hike;
   }
 
   @override

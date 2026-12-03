@@ -397,6 +397,21 @@ class MountainHutApi {
   Future<List<Map<String, dynamic>>> myOpenHikes() =>
       _list(ApiEndpoints.myHikes);
 
+  Future<Map<String, dynamic>> hikeDetails(int id) async {
+    final response = await _object('GET', ApiEndpoints.hike(id));
+    final hike = response['hike'];
+
+    if (hike is! Map<String, dynamic>) {
+      throw const ApiException(
+        200,
+        'INVALID_RESPONSE',
+        UserMessages.invalidResponse,
+      );
+    }
+
+    return hike;
+  }
+
   /// Marks the hike as completed (safe arrival, or cancellation before departure)
   /// and returns the updated hike.
   Future<Map<String, dynamic>> confirmSafeArrival(int id) async {

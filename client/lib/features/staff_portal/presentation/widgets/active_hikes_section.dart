@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'hike_party_dialog.dart';
 
 class ActiveHikesSection extends StatefulWidget {
   const ActiveHikesSection({required this.api, super.key});
@@ -238,6 +239,20 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
                 ),
               ),
             ],
+            if (hike['hID'] is num)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => showHikePartyDialog(
+                    context,
+                    api: widget.api,
+                    hikeId: (hike['hID'] as num).toInt(),
+                    hikerName: hike['hiker_name']?.toString() ?? 'Unknown hiker',
+                  ),
+                  icon: const Icon(Icons.group_outlined),
+                  label: const Text('View party'),
+                ),
+              ),
           ],
         ),
       ),
