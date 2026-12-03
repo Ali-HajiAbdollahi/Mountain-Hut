@@ -19,6 +19,7 @@ export function hikeInput(body, now = Date.now()) {
     'expected_return',
     'waypoints',
     'participants',
+    'party_size',
   ]);
 
   const destination = requiredText(body.destination, 'destination');
@@ -44,8 +45,18 @@ export function hikeInput(body, now = Date.now()) {
     return { name: requiredText(point.name, 'waypoint name') };
   });
 
+  const participants = partyInput(body.participants);
+  if (body.party_size !== undefined &&
+      (!Number.isInteger(body.party_size) || body.party_size < 1 || body.party_size > 100)) {
+    throw new ValidationError('party_size must be an integer between 1 and 100');
+  }
+  if (body.party_size !== undefined && participants && body.party_size < participants.length) {
+    throw new ValidationError('party_size cannot be smaller than the number of participants');
+  }
+
   return {
-    participants: partyInput(body.participants),
+    participants,
+    party_size: body.party_size ?? participants?.length,
     destination,
     route,
     departure_time: body.departure_time,

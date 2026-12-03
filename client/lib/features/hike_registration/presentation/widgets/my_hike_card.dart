@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/app_date_format.dart';
+import 'party_members_summary.dart';
 
 /// One open hike of the signed-in hiker, with the action that closes it.
 class MyHikeCard extends StatelessWidget {
@@ -38,7 +39,8 @@ class MyHikeCard extends StatelessWidget {
     if (value is! List) return const [];
     return [
       for (final item in value)
-        if (item is Map && item['name'] is String &&
+        if (item is Map &&
+            item['name'] is String &&
             (item['name'] as String).trim().isNotEmpty)
           (item['name'] as String).trim(),
     ];
@@ -46,12 +48,9 @@ class MyHikeCard extends StatelessWidget {
 
   String _time(String key) {
     final time = AppDateFormat.parseServerTime(hike[key]);
-    return time == null ? AppConstants.emptyValue : AppDateFormat.dateTime(time);
-  }
-
-  int _partyCount(List<String> people) {
-    final size = hike['party_size'];
-    return size is num && size > 0 ? size.toInt() : people.length;
+    return time == null
+        ? AppConstants.emptyValue
+        : AppDateFormat.dateTime(time);
   }
 
   @override
@@ -60,8 +59,6 @@ class MyHikeCard extends StatelessWidget {
     const gap = AppConstants.spacingSm + AppConstants.spacingXs;
     final route = _text('route');
     final waypoints = _names('waypoints');
-    final people = _names('participants');
-    final partyCount = _partyCount(people);
 
     return Container(
       padding: const EdgeInsets.all(AppConstants.spacingMd),
@@ -141,15 +138,12 @@ class MyHikeCard extends StatelessWidget {
               ],
             ),
           ],
-          if (partyCount > 0) ...[
-            const SizedBox(height: gap),
-            _SectionLabel(icon: Icons.group_outlined, text: 'PARTICIPANTS · $partyCount'),
-            if (people.isNotEmpty) ...[
-              const SizedBox(height: AppConstants.spacingXs),
-              Text(people.join(', '), style: textTheme.bodyMedium),
-            ],
-          ],
-          const Divider(height: AppConstants.spacingLg, color: AppColors.lightBorder),
+          const SizedBox(height: gap),
+          PartyMembersSummary(hike: hike),
+          const Divider(
+            height: AppConstants.spacingLg,
+            color: AppColors.lightBorder,
+          ),
           _ActionButton(
             upcoming: upcoming,
             busy: busy,
@@ -188,7 +182,11 @@ class _StatusPill extends StatelessWidget {
 }
 
 class _ScheduleItem extends StatelessWidget {
-  const _ScheduleItem({required this.icon, required this.label, required this.value});
+  const _ScheduleItem({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;
@@ -200,7 +198,7 @@ class _ScheduleItem extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: AppColors.primary),
+        Icon(icon, size: AppConstants.iconSizeLg, color: AppColors.primary),
         const SizedBox(width: AppConstants.spacingSm + AppConstants.spacingXs),
         Expanded(
           child: Column(
@@ -208,7 +206,9 @@ class _ScheduleItem extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               Text(value, style: textTheme.titleMedium),
             ],
@@ -229,15 +229,14 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: AppColors.primary),
-        const SizedBox(width: AppConstants.spacingXs + 2),
+        Icon(icon, size: AppConstants.iconSizeSm, color: AppColors.primary),
+        const SizedBox(width: AppConstants.spacingTight),
         Expanded(
           child: Text(
             text,
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: AppColors.secondary),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: AppColors.secondary),
           ),
         ),
       ],
@@ -256,7 +255,7 @@ class _WaypointChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.spacingSm + AppConstants.spacingXs,
-        vertical: AppConstants.spacingXs + 2,
+        vertical: AppConstants.spacingTight,
       ),
       decoration: BoxDecoration(
         color: AppColors.lightControl,
@@ -292,17 +291,22 @@ class _ActionButton extends StatelessWidget {
     );
     final icon = busy
         ? const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            width: AppConstants.iconSizeMd,
+            height: AppConstants.iconSizeMd,
+            child: CircularProgressIndicator(
+              strokeWidth: AppConstants.progressStrokeWidth,
+            ),
           )
-        : Icon(upcoming ? Icons.cancel_outlined : Icons.check_circle_outline, size: 18);
+        : Icon(
+            upcoming ? Icons.cancel_outlined : Icons.check_circle_outline,
+            size: AppConstants.iconSizeMd,
+          );
     final label = Text(
       busy
           ? MyHikeCard.waitLabel
           : upcoming
-              ? MyHikeCard.cancelLabel
-              : MyHikeCard.confirmLabel,
+          ? MyHikeCard.cancelLabel
+          : MyHikeCard.confirmLabel,
     );
     final onTap = enabled ? onPressed : null;
 

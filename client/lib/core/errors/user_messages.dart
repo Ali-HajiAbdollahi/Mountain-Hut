@@ -19,4 +19,10 @@ class UserMessages {
       'Your hike has changed in the meantime. Refresh your hikes and try again.';
   static const String invalidResponse =
       'We received an unexpected answer from the server. Please try again.';
+  static const String hikeRegistrationFailed =
+      "We couldn't register your hike. Please try again.";
+  static const String invalidHikeRegistration =
+      'Please check your hike details and try again.';
+  static const String hikeRegistrationConnection =
+      'Could not reach the server. Try again.';
 }
