@@ -5,6 +5,7 @@ import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../widgets/staff_portal_body.dart';
+import '../widgets/overdue_alert_controller.dart';
 
 class StaffDashboardPage extends StatelessWidget {
   const StaffDashboardPage({
@@ -18,41 +19,44 @@ class StaffDashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text('DINING'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.bar_chart),
-            tooltip: 'Occupancy',
-            onPressed: () => AppNavigation.navigatorKey.currentState?.push(
-              AppNavigation.occupancyDashboard(
-                authRepository: authRepository,
-                api: api,
+    return OverdueAlertController(
+      api: api,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('DINING'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.bar_chart),
+              tooltip: 'Occupancy',
+              onPressed: () => AppNavigation.navigatorKey.currentState?.push(
+                AppNavigation.occupancyDashboard(
+                  authRepository: authRepository,
+                  api: api,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      body: StaffPortalBody(api: api),
-      bottomNavigationBar: AppBottomNavigation(
-        role: AppNavigationRole.employee,
-        selectedTab: AppNavigationTab.staffPortal,
-        onActiveHikes: () =>
-            AppNavigation.navigatorKey.currentState?.pushReplacement(
-              AppNavigation.activeHikes(
-                authRepository: authRepository,
-                api: api,
+          ],
+        ),
+        body: StaffPortalBody(api: api),
+        bottomNavigationBar: AppBottomNavigation(
+          role: AppNavigationRole.employee,
+          selectedTab: AppNavigationTab.staffPortal,
+          onActiveHikes: () =>
+              AppNavigation.navigatorKey.currentState?.pushReplacement(
+                AppNavigation.activeHikes(
+                  authRepository: authRepository,
+                  api: api,
+                ),
               ),
-            ),
-        onAccount: () =>
-            AppNavigation.navigatorKey.currentState?.pushReplacement(
-              AppNavigation.staffAccount(
-                authRepository: authRepository,
-                api: api,
+          onAccount: () =>
+              AppNavigation.navigatorKey.currentState?.pushReplacement(
+                AppNavigation.staffAccount(
+                  authRepository: authRepository,
+                  api: api,
+                ),
               ),
-            ),
+        ),
       ),
     );
   }

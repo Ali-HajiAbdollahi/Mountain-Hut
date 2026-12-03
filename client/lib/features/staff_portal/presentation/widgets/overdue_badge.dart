@@ -4,11 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 
 /// Persistent counter badge overlaid on a widget when [count] > 0.
 class OverdueBadge extends StatelessWidget {
-  const OverdueBadge({
-    required this.count,
-    required this.child,
-    super.key,
-  });
+  const OverdueBadge({required this.count, required this.child, super.key});
 
   final int count;
   final Widget child;

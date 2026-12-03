@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../features/staff_portal/presentation/widgets/overdue_alert_controller.dart';
+import '../../features/staff_portal/presentation/widgets/overdue_badge.dart';
 import '../theme/app_colors.dart';
 
 enum AppNavigationRole { anonymous, hiker, employee }
@@ -25,6 +27,26 @@ class AppBottomNavigation extends StatelessWidget {
   final VoidCallback? onAccount;
   final VoidCallback? onStaffPortal;
   final VoidCallback? onActiveHikes;
+
+  /// The icon of [item]; for employees, Active Hikes shows how many hikers are overdue.
+  Widget _icon(_Item item) {
+    final icon = Icon(
+      item.icon,
+      size: 22,
+      color: item.tab == selectedTab
+          ? AppColors.primary
+          : AppColors.textSecondary,
+    );
+    if (role != AppNavigationRole.employee ||
+        item.tab != AppNavigationTab.activeHikes) {
+      return icon;
+    }
+    return ListenableBuilder(
+      listenable: OverdueAlerts.instance,
+      builder: (context, _) =>
+          OverdueBadge(count: OverdueAlerts.instance.count, child: icon),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,13 +108,7 @@ class AppBottomNavigation extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          item.icon,
-                          size: 22,
-                          color: item.tab == selectedTab
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                        ),
+                        _icon(item),
                         const SizedBox(height: 4),
                         Text(
                           item.label,

@@ -14,12 +14,20 @@ Future<void> showOverdueAlertModal(
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => OverdueAlertModal(
-      alerts: alerts,
-      onAcknowledge: onAcknowledge,
-    ),
+    builder: (_) =>
+        OverdueAlertModal(alerts: alerts, onAcknowledge: onAcknowledge),
   );
 }
+
+/// Hours after the expected return at which the alert was raised (2 to 6).
+int thresholdOf(AlertRecord alert) =>
+    (alert['threshold_hours'] as num?)?.toInt() ?? 2;
+
+String overdueLabel(AlertRecord alert) =>
+    'More than ${thresholdOf(alert)}h overdue';
+
+Color escalationColor(AlertRecord alert) =>
+    thresholdOf(alert) >= 4 ? const Color(0xFF7B0000) : AppColors.danger;
 
 class OverdueAlertModal extends StatefulWidget {
   const OverdueAlertModal({
@@ -37,40 +45,40 @@ class OverdueAlertModal extends StatefulWidget {
 
 class _OverdueAlertModalState extends State<OverdueAlertModal> {
   final Set<int> _acknowledging = {};
+  final Set<int> _acknowledged = {};
+  String? _error;
 
-  DateTime? _parseReturnTime(String? raw) {
-    if (raw == null || raw.isEmpty) return null;
-    return DateTime.tryParse(raw.replaceFirst(' ', 'T'));
-  }
+  int _idOf(AlertRecord alert) => (alert['alert_id'] as num?)?.toInt() ?? 0;
 
-  String _timeLabel(String? raw) {
-    if (raw == null || raw.length < 16) return raw ?? '—';
-    return raw.substring(11, 16);
-  }
-
-  String _overdueLabel(String? raw) {
-    final expected = _parseReturnTime(raw);
-    if (expected == null) return 'Overdue';
-    final diff = DateTime.now().difference(expected);
-    if (diff.isNegative) return 'Just overdue';
-    final hours = diff.inHours;
-    final minutes = diff.inMinutes % 60;
-    if (hours == 0) return '$minutes' 'm overdue';
-    return '$hours' 'h $minutes' 'm overdue';
-  }
-
-  Color _escalationColor(String? raw) {
-    final expected = _parseReturnTime(raw);
-    if (expected == null) return AppColors.danger;
-    final hours = DateTime.now().difference(expected).inHours;
-    if (hours >= 4) return const Color(0xFF7B0000);
-    if (hours >= 2) return AppColors.danger;
-    return Colors.orange;
+  Future<void> _acknowledge(int id) async {
+    final navigator = Navigator.of(context);
+    setState(() {
+      _acknowledging.add(id);
+      _error = null;
+    });
+    try {
+      await widget.onAcknowledge(id);
+      if (!mounted) return;
+      setState(() {
+        _acknowledging.remove(id);
+        _acknowledged.add(id);
+      });
+      if (_acknowledged.length == widget.alerts.length) navigator.pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _acknowledging.remove(id);
+        _error = 'The alert could not be acknowledged. Please try again.';
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final pending = widget.alerts
+        .where((a) => !_acknowledged.contains(_idOf(a)))
+        .toList();
 
     return AlertDialog(
       shape: const RoundedRectangleBorder(),
@@ -101,127 +109,146 @@ class _OverdueAlertModalState extends State<OverdueAlertModal> {
       ),
       content: SizedBox(
         width: double.maxFinite,
-        child: ListView.separated(
-          shrinkWrap: true,
-          itemCount: widget.alerts.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (_, index) {
-            final alert = widget.alerts[index];
-            final id = (alert['alertID'] as num?)?.toInt() ?? 0;
-            final expectedRaw = alert['expected_return_time'] as String?;
-            final escalationColor = _escalationColor(expectedRaw);
-            final isAcking = _acknowledging.contains(id);
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: escalationColor.withValues(alpha: 0.15),
-                        ),
-                        child: Icon(
-                          Icons.person,
-                          size: 20,
-                          color: escalationColor,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              alert['hiker_name'] as String? ?? 'Unknown hiker',
-                              style: textTheme.labelLarge,
-                            ),
-                            Text(
-                              _overdueLabel(expectedRaw),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: escalationColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    color: AppColors.background,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _DetailRow(
-                          label: 'Expected return',
-                          value: _timeLabel(expectedRaw),
-                          valueColor: escalationColor,
-                        ),
-                        const SizedBox(height: 4),
-                        _DetailRow(
-                          label: 'Hiker phone',
-                          value: alert['hiker_phone'] as String? ?? '—',
-                        ),
-                        _DetailRow(
-                          label: 'Emergency contact',
-                          value: alert['emergency_contact'] as String? ?? '—',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ElevatedButton.icon(
-                    onPressed: isAcking
-                        ? null
-                        : () async {
-                            final navigator = Navigator.of(context);
-                            setState(() => _acknowledging.add(id));
-                            await widget.onAcknowledge(id);
-                            if (!mounted) return;
-                            if (_acknowledging.length == widget.alerts.length) {
-                              navigator.pop();
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: escalationColor,
-                    ),
-                    icon: isAcking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.check, size: 18),
-                    label: const Text('Acknowledge & Dismiss'),
-                  ),
-                ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _error!,
+                  style: textTheme.bodySmall?.copyWith(color: AppColors.danger),
+                ),
               ),
-            );
-          },
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: pending.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, index) => _AlertTile(
+                  alert: pending[index],
+                  busy: _acknowledging.contains(_idOf(pending[index])),
+                  onAcknowledge: () => _acknowledge(_idOf(pending[index])),
+                ),
+              ),
+            ),
+          ],
         ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AlertTile extends StatelessWidget {
+  const _AlertTile({
+    required this.alert,
+    required this.busy,
+    required this.onAcknowledge,
+  });
+
+  final AlertRecord alert;
+  final bool busy;
+  final VoidCallback onAcknowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final color = escalationColor(alert);
+    final route = alert['route'] as String?;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: color.withValues(alpha: 0.15),
+                ),
+                child: Icon(Icons.person, size: 20, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      alert['hiker_name'] as String? ?? 'Unknown hiker',
+                      style: textTheme.labelLarge,
+                    ),
+                    Text(
+                      overdueLabel(alert),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            color: AppColors.background,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _DetailRow(
+                  label: 'Destination',
+                  value: alert['destination'] as String? ?? '—',
+                ),
+                const SizedBox(height: 4),
+                if (route != null && route.isNotEmpty) ...[
+                  _DetailRow(label: 'Route', value: route),
+                  const SizedBox(height: 4),
+                ],
+                _DetailRow(
+                  label: 'Expected return',
+                  value: alert['expected_return'] as String? ?? '—',
+                  valueColor: color,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton.icon(
+            onPressed: busy ? null : onAcknowledge,
+            style: ElevatedButton.styleFrom(backgroundColor: color),
+            icon: busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.check, size: 18),
+            label: const Text('Acknowledge & Dismiss'),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _DetailRow({required this.label, required this.value, this.valueColor});
 
   final String label;
   final String value;
@@ -236,18 +263,18 @@ class _DetailRow extends StatelessWidget {
           width: 120,
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
         ),
         Expanded(
           child: Text(
             value,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: valueColor,
-                ),
+              fontWeight: FontWeight.w600,
+              color: valueColor,
+            ),
           ),
         ),
       ],
