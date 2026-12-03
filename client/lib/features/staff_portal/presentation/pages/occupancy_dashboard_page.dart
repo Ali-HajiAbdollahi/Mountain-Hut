@@ -6,7 +6,6 @@ import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
-import '../../../staff_portal/domain/entities/service_slot.dart';
 import '../widgets/occupancy_slot_card.dart';
 
 class OccupancyDashboardPage extends StatefulWidget {
@@ -102,7 +101,7 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
       0, (s, slot) => s + ((slot['booked_seats'] as num?)?.toInt() ?? 0));
 
   int get _totalCapacity => _slots.fold(
-      0, (s, slot) => s + ((slot['capacity'] as num?)?.toInt() ?? 0));
+      0, (s, slot) => s + ((slot['total_capacity'] as num?)?.toInt() ?? 0));
 
   @override
   Widget build(BuildContext context) {
@@ -203,14 +202,8 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
       ),
       bottomNavigationBar: AppBottomNavigation(
         role: AppNavigationRole.employee,
-        selectedTab: AppNavigationTab.activeHikes,
-        onStaffPortal: () =>
-            AppNavigation.navigatorKey.currentState?.pushReplacement(
-              AppNavigation.staffPortal(
-                authRepository: widget.authRepository,
-                api: widget.api,
-              ),
-            ),
+        selectedTab: AppNavigationTab.staffPortal,
+        onStaffPortal: () => Navigator.of(context).maybePop(),
         onActiveHikes: () =>
             AppNavigation.navigatorKey.currentState?.pushReplacement(
               AppNavigation.activeHikes(

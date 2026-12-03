@@ -9,7 +9,7 @@ class OccupancySlotCard extends StatelessWidget {
   final Map<String, dynamic> slot;
 
   int get _booked => (slot['booked_seats'] as num?)?.toInt() ?? 0;
-  int get _capacity => (slot['capacity'] as num?)?.toInt() ?? 0;
+  int get _capacity => (slot['total_capacity'] as num?)?.toInt() ?? 0;
   int get _free => (_capacity - _booked).clamp(0, _capacity);
   double get _fill => _capacity == 0 ? 0 : (_booked / _capacity).clamp(0, 1);
 
