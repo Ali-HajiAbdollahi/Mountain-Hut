@@ -182,66 +182,6 @@ void main() {
     });
   });
 
-  group('Party details', () {
-    testWidgets('sends size with a partial list and shows the returned details', (tester) async {
-      await openForm(tester);
-      await fillRequired(tester);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Number of hikers'), '5');
-      await tap(tester, find.text('Add Party Member'));
-      await tester.enterText(find.widgetWithText(TextFormField, 'Party member name'), ' Sara ');
-      await tester.enterText(find.widgetWithText(TextFormField, 'Phone (optional)'), ' 123 ');
-      await tap(tester, find.text('Register Hike'));
-
-      expect(sentHike()['party_size'], 5);
-      expect(sentHike()['participants'], [{'name': 'Sara', 'phone': '123'}]);
-      expect(find.text('PARTY MEMBERS · 5'), findsOneWidget);
-      expect(find.text('1 of 5 listed'), findsOneWidget);
-      expect(find.text('Sara · 123'), findsOneWidget);
-    });
-
-    testWidgets('accepts a size without member details', (tester) async {
-      await openForm(tester);
-      await fillRequired(tester);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Number of hikers'), '5');
-      await tap(tester, find.text('Register Hike'));
-      expect(sentHike()['party_size'], 5);
-      expect(sentHike(), isNot(contains('participants')));
-      expect(find.text('No member details provided'), findsOneWidget);
-    });
-
-    testWidgets('rejects invalid size, too many names and a phone without a name', (tester) async {
-      await openForm(tester);
-      await fillRequired(tester);
-      final size = find.widgetWithText(TextFormField, 'Number of hikers');
-      await tester.enterText(size, '101');
-      await tap(tester, find.text('Register Hike'));
-      expect(find.text('Enter a party size between 1 and 100.'), findsWidgets);
-      expect(api.called('registerHike'), isEmpty);
-
-      await tester.enterText(size, '1');
-      await tap(tester, find.text('Add Party Member'));
-      await tester.enterText(find.widgetWithText(TextFormField, 'Party member name'), 'Sara');
-      await tap(tester, find.text('Add Party Member'));
-      await tester.enterText(find.widgetWithText(TextFormField, 'Party member name').last, 'Luca');
-      await tap(tester, find.text('Register Hike'));
-      expect(find.text('Party size cannot be smaller than the number of listed members.'), findsWidgets);
-      expect(api.called('registerHike'), isEmpty);
-
-      await tester.enterText(size, '');
-      await tester.enterText(find.widgetWithText(TextFormField, 'Party member name').last, '');
-      await tester.enterText(find.widgetWithText(TextFormField, 'Phone (optional)').last, '123');
-      await tap(tester, find.text('Register Hike'));
-      expect(find.text('Please check the party member names and phone numbers.'), findsOneWidget);
-      expect(api.called('registerHike'), isEmpty);
-
-      await tester.enterText(find.widgetWithText(TextFormField, 'Party member name').last, 'Luca');
-      await tester.enterText(find.widgetWithText(TextFormField, 'Phone (optional)').last, '1' * 51);
-      await tap(tester, find.text('Register Hike'));
-      expect(find.text('Please check the party member names and phone numbers.'), findsOneWidget);
-      expect(api.called('registerHike'), isEmpty);
-    });
-  });
-
   group('Departure and expected return', () {
     testWidgets('the chosen times are shown and sent to the server', (tester) async {
       final now = DateTime.now();

@@ -71,6 +71,10 @@ SMTP_SECURE=false
 SMTP_USER=
 SMTP_PASS=
 MAIL_FROM=
+
+OVERDUE_EMAIL_ENABLED=false
+OVERDUE_WARDEN_EMAIL=
+OVERDUE_CHECK_INTERVAL_MS=60000
 ```
 
 `SESSION_SECRET` must be replaced with a randomly generated secret containing at least 32 characters.
@@ -80,7 +84,13 @@ The application supports two email modes:
 - `disabled`: email delivery is disabled.
 - `smtp`: email delivery is performed through the configured SMTP server.
 
-For local development, the default `disabled` mode is sufficient.
+For local development, the default `disabled` mode is sufficient. To read the emails without sending them to real mailboxes, run [Mailpit](https://mailpit.axllent.org/) locally and use `MAIL_MODE=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_SECURE=false`, `MAIL_FROM=rifugio@mountain-hut.test`; the emails are then shown at http://localhost:8025.
+
+The overdue hiker alerts (MH-24) are configured with three variables:
+
+- `OVERDUE_CHECK_INTERVAL_MS`: how often the server looks for overdue hikes (default: 60000, one minute).
+- `OVERDUE_EMAIL_ENABLED`: `true` to also send each alert by email to the warden. The email is sent only when `MAIL_MODE=smtp`; with email disabled, the alerts are still created and shown in the Staff Portal.
+- `OVERDUE_WARDEN_EMAIL`: the warden's address, required when `OVERDUE_EMAIL_ENABLED=true` (e.g. `warden@mountain-hut.test` with Mailpit).
 
 ### 2. Database
 
@@ -275,7 +285,7 @@ cd server
 npm run start:e2e
 ```
 
-This database is created from `database/schema.sql` and `database/seed.sql` at every start; the development database is not modified and email delivery is disabled. Port `3001` must be free, so the development backend must be stopped first. Stop the backend with `Ctrl+C` when the tests have finished.
+This database is created from `database/schema.sql` and `database/seed.sql` at every start; the development database is not modified and email delivery is disabled. Overdue hikes (MH-24) are checked every second instead of every minute. Port `3001` must be free, so the development backend must be stopped first. Port `3002` must be free too: the script uses it for a test-only helper that writes hikes already overdue into the E2E database (the API refuses departures in the past). Stop the backend with `Ctrl+C` when the tests have finished.
 
 Terminal 2, from the repository root, runs all the stories in Chrome:
 
@@ -323,6 +333,14 @@ node -e "const t=require('fs').readFileSync('coverage/lcov.info','utf8');let f=0
 
 Coverage reports are generated locally and are not committed (`coverage/` is ignored by git).
 
+## Code Quality and Technical Debt
+
+The code is analyzed with [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Ali-HajiAbdollahi_Mountain-Hut). The GitHub Actions workflow [`.github/workflows/sonarcloud.yml`](.github/workflows/sonarcloud.yml) runs on every push to `develop` and `main` and on every Pull Request: it runs the backend and Flutter tests, produces the coverage reports and sends the analysis of both the backend and the Flutter client to SonarCloud. The analysis settings (sources, tests, exclusions, coverage reports) are in [`sonar-project.properties`](sonar-project.properties).
+
+Every Pull Request must pass the **Sonar way** quality gate on new code (ratings A, coverage ≥ 80%, duplicated lines ≤ 3%, security hotspots reviewed). The result is shown directly in the Pull Request.
+
+How the team identifies, prioritizes, pays back and tracks technical debt is described in [TD_strategy.md](TD_strategy.md).
+
 ## Test Accounts and Sample Data
 
 The development seed file, `database/seed.sql`, defines the following sample user profiles:
@@ -364,9 +382,9 @@ The `features` directory separates the application into functional areas:
 | `auth`         | Registration, login, and authentication state                                  |
 | `booking`      | Reservation creation and booking-related interfaces                            |
 | `explore`      | Exploration and introductory application pages, meal times and menus           |
-| `hike_registration` | Registration of a planned hike by a hiker                                 |
+| `hike_registration` | Registration of a planned hike by a hiker, with the party size and members, and confirmation of safe arrival or cancellation |
 | `hiker_portal` | Hiker reservation overview and reservation management                          |
-| `staff_portal` | Employee dashboard, slot management, weekly schedule copy, menus, hiker lookup, staff-assisted bookings, and active hikes |
+| `staff_portal` | Employee dashboard, slot management, weekly schedule copy, menus, hiker lookup, staff-assisted bookings, occupancy dashboard, active hikes with their party, and overdue hiker alerts (pop-up, badge and list) |
 
 Features that require data persistence or backend communication use separate data, domain, and presentation layers where applicable. This separation helps isolate user interface components from application logic and API communication.
 
@@ -381,7 +399,8 @@ The backend follows a layered architecture that separates HTTP routing, business
 | `middleware/`   | Request middleware, including authentication and error handling      |
 | `routes/`       | REST API endpoint definitions                                        |
 | `services/`     | Application and business logic                                       |
-| `mail/`         | Email content: booking confirmation, booking change, password reset  |
+| `mail/`         | Email content: booking confirmation, booking change, password reset, overdue hike alert to the warden |
+| `scripts/`      | Start-up of the backend for the Docker container and for the end-to-end tests |
 | `tests/`        | Automated unit and integration tests                                 |
 | `db.js`         | SQLite database initialization and connection management             |
 | `app.js`        | Express application configuration                                    |
@@ -417,6 +436,15 @@ The implemented functionality is organized around the following user stories.
 | MH-11 | View meal details        | Allows every user, without signing in, to see the meal times of a day and the formatted menu of each slot.                                                                                              |
 | MH-21 | View active hikes        | Allows employees to see the hikers currently on a hike (departed and not yet returned), with destination, route, passage points, and expected return time; the list refreshes automatically.             |
 
+**Sprint 3**
+
+| ID    | User story              | Main functionality                                                                                                                                                                                                                                  |
+| ----- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MH-12 | Monitor occupancy       | Allows employees to see the booked and remaining seats of every slot of a day, a week or a month.                                                                                                                                                   |
+| MH-22 | Confirm safe arrival    | Allows hikers to mark their hike as safely completed; a hike that has not started yet can be cancelled in the same way. The hike then leaves the active hikes and its overdue alerts are closed.                                                   |
+| MH-23 | Register party members  | Allows hikers to give, optionally, the party size and the name and phone of some or all of the members when registering a hike. Employees see the party of each active hike ("View party").                                                       |
+| MH-24 | Identify overdue hikers | Alerts employees when a hiker has not confirmed the return 2 hours after the expected return time, and again every hour until 6 hours: a pop-up in the Staff Portal, a badge and a list of overdue hikers, and an optional email to the warden.   |
+
 Each user story is covered by backend unit and integration tests, corresponding Flutter unit and integration test files, and end-to-end tests (MH-20 and MH-21 share one end-to-end test file, `mh20_mh21_hike_monitoring_test.dart`).
 
 ## Database
@@ -442,6 +470,7 @@ The database enforces relational constraints through primary keys, foreign keys,
 
 ```text
 Mountain-Hut/
+├── .github/workflows/       GitHub Actions workflow for the SonarCloud analysis
 ├── client/                  Flutter frontend
 │   ├── lib/
 │   │   ├── core/            Shared application components
@@ -462,7 +491,7 @@ Mountain-Hut/
 │   ├── routes/              REST API endpoints
 │   ├── services/            Business logic
 │   ├── mail/                Email-related components
-│   ├── scripts/             Backend start-up for the end-to-end tests
+│   ├── scripts/             Backend start-up for Docker and for the end-to-end tests
 │   ├── tests/
 │   │   ├── unit/            Backend unit tests
 │   │   ├── integration/     Backend integration tests
@@ -473,7 +502,11 @@ Mountain-Hut/
 │   └── package.json
 │
 ├── database/                SQLite schema, seed and initialization script
+│   └── migrations/          Scripts that updated existing databases to new schema versions
 ├── docs/                    API documentation
+├── Dockerfile               Image with the whole system (backend, web app, Mailpit)
+├── sonar-project.properties SonarCloud analysis settings
+├── TD_strategy.md           Technical debt management strategy
 ├── LICENSE.md
 └── README.md
 ```
