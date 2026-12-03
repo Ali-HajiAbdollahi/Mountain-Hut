@@ -102,6 +102,7 @@ CREATE TABLE hikes (
   departure_time   TEXT    NOT NULL,         -- 'YYYY-MM-DD HH:MM', like timeslots
   expected_return  TEXT    NOT NULL,
   returned_at      TEXT,
+  party_size       INTEGER CHECK (party_size IS NULL OR (party_size >= 1 AND party_size <= 100)),
   created_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CHECK (expected_return > departure_time)
 ) STRICT;
@@ -159,6 +160,7 @@ CREATE TABLE IF NOT EXISTS hike_participants (
   hID INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
   position INTEGER NOT NULL CHECK (position > 0),
   name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  phone TEXT,
   PRIMARY KEY (hID, position)
 ) STRICT;
 
