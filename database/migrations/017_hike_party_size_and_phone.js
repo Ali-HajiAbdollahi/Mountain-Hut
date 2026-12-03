@@ -1,12 +1,25 @@
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
-const path = process.argv[2];
-if (!path || !existsSync(path)) {
-  throw new Error('Provide the path to an existing SQLite database.');
+const localDb = fileURLToPath(new URL('../mountain_hut.db', import.meta.url));
+const dockerDb = '/data/mountain_hut.db';
+const requested = process.argv[2];
+if (!requested) {
+  throw new Error('Provide the local or Docker database path.');
 }
 
-const db = new DatabaseSync(path);
+const target = resolve(requested);
+if (target !== localDb && target !== dockerDb) {
+  throw new Error('Unsupported database path.');
+}
+const databasePath = target === localDb ? localDb : dockerDb;
+if (!existsSync(databasePath)) {
+  throw new Error('The selected database does not exist.');
+}
+
+const db = new DatabaseSync(databasePath);
 try {
   db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE;');
   const columns = table => db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);
