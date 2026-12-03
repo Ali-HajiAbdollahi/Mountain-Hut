@@ -6,6 +6,7 @@ import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
+import '../../../staff_portal/presentation/widgets/overdue_alert_controller.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({
@@ -66,6 +67,7 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _logout() async {
     try {
       await widget.api.logout();
+      OverdueAlerts.instance.reset();
       if (mounted) {
         if (widget.onLogout != null) {
           widget.onLogout!();

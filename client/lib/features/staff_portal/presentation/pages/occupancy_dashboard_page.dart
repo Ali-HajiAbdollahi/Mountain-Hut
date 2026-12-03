@@ -7,6 +7,7 @@ import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../widgets/occupancy_slot_card.dart';
+import '../widgets/overdue_alert_controller.dart';
 
 class OccupancyDashboardPage extends StatefulWidget {
   const OccupancyDashboardPage({
@@ -19,8 +20,7 @@ class OccupancyDashboardPage extends StatefulWidget {
   final MountainHutApi api;
 
   @override
-  State<OccupancyDashboardPage> createState() =>
-      _OccupancyDashboardPageState();
+  State<OccupancyDashboardPage> createState() => _OccupancyDashboardPageState();
 }
 
 class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
@@ -42,12 +42,27 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
 
   String _displayDate(DateTime d) {
     const weekdays = [
-      'Monday', 'Tuesday', 'Wednesday',
-      'Thursday', 'Friday', 'Saturday', 'Sunday'
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${weekdays[d.weekday - 1]}, '
         '${d.day} ${months[d.month - 1]} ${d.year}';
@@ -63,9 +78,7 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
       if (!mounted) return;
       final raw = data['slots'];
       setState(() {
-        _slots = raw is List
-            ? raw.cast<Map<String, dynamic>>()
-            : const [];
+        _slots = raw is List ? raw.cast<Map<String, dynamic>>() : const [];
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -92,132 +105,144 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
       lastDate: DateTime(now.year + 2),
     );
     if (picked == null || !mounted) return;
-    setState(() => _date =
-        DateTime(picked.year, picked.month, picked.day));
+    setState(() => _date = DateTime(picked.year, picked.month, picked.day));
     await _load();
   }
 
   int get _totalBooked => _slots.fold(
-      0, (s, slot) => s + ((slot['booked_seats'] as num?)?.toInt() ?? 0));
+    0,
+    (s, slot) => s + ((slot['booked_seats'] as num?)?.toInt() ?? 0),
+  );
 
   int get _totalCapacity => _slots.fold(
-      0, (s, slot) => s + ((slot['total_capacity'] as num?)?.toInt() ?? 0));
+    0,
+    (s, slot) => s + ((slot['total_capacity'] as num?)?.toInt() ?? 0),
+  );
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('OCCUPANCY'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _load,
-            tooltip: 'Refresh',
-          ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Date selector
-          Container(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
-            color: AppColors.surface,
-            child: Row(
-              children: [
-                const Icon(Icons.calendar_month,
-                    color: AppColors.primary, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'OPERATIONAL DAY',
-                        style: textTheme.labelSmall
-                            ?.copyWith(color: AppColors.secondary),
-                      ),
-                      Text(_displayDate(_date),
-                          style: textTheme.labelLarge),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: _pickDate,
-                  child: const Text('Change'),
-                ),
-              ],
+    return OverdueAlertController(
+      api: widget.api,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('OCCUPANCY'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _loading ? null : _load,
+              tooltip: 'Refresh',
             ),
-          ),
-
-          // Summary strip
-          if (!_loading && _error == null && _slots.isNotEmpty)
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Date selector
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 10),
-              color: AppColors.infoBadge,
+              padding: const EdgeInsets.all(AppConstants.spacingMd),
+              color: AppColors.surface,
               child: Row(
                 children: [
-                  const Icon(Icons.people,
-                      size: 16, color: AppColors.primary),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$_totalBooked / $_totalCapacity seats booked '
-                    'across ${_slots.length} slots',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: AppColors.primary),
+                  const Icon(
+                    Icons.calendar_month,
+                    color: AppColors.primary,
+                    size: 20,
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'OPERATIONAL DAY',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                        Text(_displayDate(_date), style: textTheme.labelLarge),
+                      ],
+                    ),
+                  ),
+                  TextButton(onPressed: _pickDate, child: const Text('Change')),
                 ],
               ),
             ),
 
-          // Slot list
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? _ErrorBox(message: _error!, onRetry: _load)
-                    : _slots.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No slots configured for this day.',
-                              style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textSecondary),
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _load,
-                            child: ListView.builder(
-                              padding: const EdgeInsets.all(
-                                  AppConstants.spacingMd),
-                              itemCount: _slots.length,
-                              itemBuilder: (_, i) =>
-                                  OccupancySlotCard(slot: _slots[i]),
-                            ),
-                          ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: AppBottomNavigation(
-        role: AppNavigationRole.employee,
-        selectedTab: AppNavigationTab.staffPortal,
-        onStaffPortal: () => Navigator.of(context).maybePop(),
-        onActiveHikes: () =>
-            AppNavigation.navigatorKey.currentState?.pushReplacement(
-              AppNavigation.activeHikes(
-                authRepository: widget.authRepository,
-                api: widget.api,
+            // Summary strip
+            if (!_loading && _error == null && _slots.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                color: AppColors.infoBadge,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.people,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$_totalBooked / $_totalCapacity seats booked '
+                      'across ${_slots.length} slots',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+
+            // Slot list
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? _ErrorBox(message: _error!, onRetry: _load)
+                  : _slots.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No slots configured for this day.',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(AppConstants.spacingMd),
+                        itemCount: _slots.length,
+                        itemBuilder: (_, i) =>
+                            OccupancySlotCard(slot: _slots[i]),
+                      ),
+                    ),
             ),
-        onAccount: () =>
-            AppNavigation.navigatorKey.currentState?.pushReplacement(
-              AppNavigation.staffAccount(
-                authRepository: widget.authRepository,
-                api: widget.api,
+          ],
+        ),
+        bottomNavigationBar: AppBottomNavigation(
+          role: AppNavigationRole.employee,
+          selectedTab: AppNavigationTab.staffPortal,
+          onStaffPortal: () => Navigator.of(context).maybePop(),
+          onActiveHikes: () =>
+              AppNavigation.navigatorKey.currentState?.pushReplacement(
+                AppNavigation.activeHikes(
+                  authRepository: widget.authRepository,
+                  api: widget.api,
+                ),
               ),
-            ),
+          onAccount: () =>
+              AppNavigation.navigatorKey.currentState?.pushReplacement(
+                AppNavigation.staffAccount(
+                  authRepository: widget.authRepository,
+                  api: widget.api,
+                ),
+              ),
+        ),
       ),
     );
   }
@@ -237,8 +262,7 @@ class _ErrorBox extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline,
-                color: AppColors.danger, size: 40),
+            const Icon(Icons.error_outline, color: AppColors.danger, size: 40),
             const SizedBox(height: AppConstants.spacingMd),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: AppConstants.spacingMd),
