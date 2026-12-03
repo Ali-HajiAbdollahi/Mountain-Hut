@@ -118,7 +118,7 @@ When two items have the same priority, we also consider the other criteria seen 
 
 ## 3. Technical Debt decisions
 
-Every issue reported by SonarCloud gets one of three decisions. The decision and its reason are recorded on SonarCloud, so the complete and up-to-date list is always available on the dashboard.
+Every issue reported by SonarCloud gets one of four decisions. The decision and its reason are recorded on SonarCloud, so the complete and up-to-date list is always available on the dashboard.
 
 ### Fixed
 
@@ -127,6 +127,10 @@ The issue is real and paying it back is worth the cost. This is the default deci
 - security and reliability issues in the backend and in the Flutter client;
 - duplicated code, which is moved into shared functions or widgets;
 - issues in the files used to build and release the application.
+
+### Postponed
+
+The issue is real and will be fixed, but its priority is lower than the work of the current sprint (P2 in §2.3). It stays **open** on SonarCloud and is planned for the sprint in which we work on that part of the code, so that it is fixed together with the related changes.
 
 ### Accepted
 
