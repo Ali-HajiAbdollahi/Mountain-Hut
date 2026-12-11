@@ -85,7 +85,7 @@ describe('bookingChangeService.update — seats and requirements', () => {
     const { bookings, service } = setup();
     service.update(10, { n_people: 4 }, hiker);
     expect(bookings.removeAssignments).toHaveBeenCalledWith(10);
-    expect(bookings.update).toHaveBeenCalledWith(10, { tsID: 1, n_people: 4 });
+    expect(bookings.update).toHaveBeenCalledWith(10, { tsID: 1, n_people: 4 }, 7);
     expect(bookings.assign).toHaveBeenCalledWith(10, 1, [{ table_no: 1, seats: 4 }]);
   });
 
@@ -93,7 +93,7 @@ describe('bookingChangeService.update — seats and requirements', () => {
     const { bookings, slots, service } = setup();
     service.update(10, { tsID: 2 }, hiker);
     expect(slots.tables).toHaveBeenCalledWith(2);
-    expect(bookings.update).toHaveBeenCalledWith(10, { tsID: 2, n_people: 2 });
+    expect(bookings.update).toHaveBeenCalledWith(10, { tsID: 2, n_people: 2 }, 7);
   });
 
   it('fails when the new party does not fit (availability is verified)', () => {
@@ -129,7 +129,7 @@ describe('bookingChangeService.update — seats and requirements', () => {
     const { bookings, service } = setup();
     const requirements = [{ description: 'shellfish', allergy: true, n_people: 1 }];
     service.update(10, { requirements }, hiker);
-    expect(bookings.replaceRequirements).toHaveBeenCalledWith(10, requirements);
+    expect(bookings.replaceRequirements).toHaveBeenCalledWith(10, requirements, 7);
     expect(bookings.removeAssignments).not.toHaveBeenCalled();
   });
 
