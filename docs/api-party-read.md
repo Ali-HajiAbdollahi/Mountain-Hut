@@ -7,6 +7,6 @@ GET /api/hikes/:id to read party details; POST creation and completion responses
 include these fields. participants contains ordered {position,name,phone?} records.
 The stored party_size can exceed the number of named participants. If no size
 was stored, it falls back to the number of hike_participants rows, or null if
-none exist. Legacy hike_party_members remain available separately and do not
-invent a participant count.
+none exist. The legacy party_members field is no longer returned: migration 019
+dropped the hike_party_members table (MH-260).
 Static /mine and /active routes must stay before /:id.

@@ -11,8 +11,8 @@ export function createHikeDao(db) {
     INSERT INTO hike_waypoints (hID, position, name)
     VALUES (?, ?, ?)
   `);
-  const insertPartyMember = db.prepare(`
-    INSERT INTO hike_party_members (hID, position, name, phone)
+  const insertParticipant = db.prepare(`
+    INSERT INTO hike_participants (hID, position, name, phone)
     VALUES (?, ?, ?, ?)
   `);
   const activeHikes = db.prepare(`
@@ -40,11 +40,19 @@ export function createHikeDao(db) {
     WHERE hID = ?
     ORDER BY position
   `);
-  const partyOfHike = db.prepare(`
+  const participantsOfHike = db.prepare(`
     SELECT position, name, phone
-    FROM hike_party_members
+    FROM hike_participants
     WHERE hID = ?
     ORDER BY position
+  `);
+  const partySizeOfHike = db.prepare('SELECT party_size FROM hikes WHERE hID = ?');
+  // MH-74: the hike together with the contacts of the hiker who registered it.
+  const hikeWithHiker = db.prepare(`
+    SELECT h.*, u.name AS hiker_name, u.email AS hiker_email, u.phone AS hiker_phone
+    FROM hikes AS h
+    JOIN users AS u ON u.uID = h.uID
+    WHERE h.hID = ?
   `);
   // A single UPDATE, so the first confirmation is never overwritten. The time may be before
   // departure_time: completing a hike before it starts cancels it (MH-22).
@@ -56,14 +64,14 @@ export function createHikeDao(db) {
       AND returned_at IS NULL
   `);
 
+  // The party of hike hID (MH-23, MH-260): the participants in order, phone only when known,
+  // and party_size, which can be larger than the list. Migration 019 stores party_size for every
+  // hike with participants; the count of the list is only a fallback. null => party unknown.
   function party(hID) {
-    const participants = db.prepare(`SELECT position, name, phone FROM hike_participants
-      WHERE hID = ? ORDER BY position`).all(hID).map(({ position, name, phone }) =>
+    const participants = participantsOfHike.all(hID).map(({ position, name, phone }) =>
       phone === null ? { position, name } : { position, name, phone });
-    const partyMembers = partyOfHike.all(hID);
-    const hike = db.prepare('SELECT party_size FROM hikes WHERE hID = ?').get(hID);
-    return { participants, party_members: partyMembers,
-      party_size: hike?.party_size ?? (participants.length || null) };
+    const hike = partySizeOfHike.get(hID);
+    return { participants, party_size: hike?.party_size ?? (participants.length || null) };
   }
 
   return {
@@ -88,15 +96,6 @@ export function createHikeDao(db) {
       });
     },
 
-    // Saves the party of hike hID (MH-72) in the order given: the first member is the hiker
-    // who registers the hike. A missing phone is stored as NULL. Call it inside atomic(),
-    // together with insert(), so that an invalid member also cancels the hike.
-    addPartyMembers(hID, members) {
-      members.forEach((member, index) => {
-        insertPartyMember.run(hID, index + 1, member.name, member.phone ?? null);
-      });
-    },
-
     find(hID) {
       const hike = db.prepare('SELECT * FROM hikes WHERE hID = ?').get(hID);
       if (!hike) return undefined;
@@ -111,17 +110,21 @@ export function createHikeDao(db) {
       return { ...hike, waypoints, ...party(hID) };
     },
 
-    // The party of hike hID (MH-72) in order, the hiker who registered it first; the party
-    // size is the length of the list. Empty for an unknown hike.
-    partyMembers(hID) {
-      return partyOfHike.all(hID);
+    // MH-74: what the warden passes on to the rescue services about hike hID. The hike with its
+    // route and times, the contacts of the hiker who registered it (hiker: uID, name, email,
+    // phone, which may be null), the waypoints in order and the party, as in find(). It does not
+    // check whether the hike is overdue. undefined for an unknown hike.
+    emergencyDetails(hID) {
+      const row = hikeWithHiker.get(hID);
+      if (!row) return undefined;
+      const { hiker_name, hiker_email, hiker_phone, ...hike } = row;
+      return {
+        ...hike,
+        hiker: { uID: hike.uID, name: hiker_name, email: hiker_email, phone: hiker_phone },
+        waypoints: waypointsForHike.all(hID),
+        ...party(hID),
+      };
     },
-
-
-
-
-
-
 
     createWithParty(hike, waypoints, participants) {
       return transaction(db, () => {
@@ -132,12 +135,12 @@ export function createHikeDao(db) {
       });
     },
 
+    // Saves the party of hike hID in the order given; a missing phone is stored as NULL. Call it
+    // inside atomic(), together with insert(), so that an invalid participant also cancels the hike.
     addParticipants(hID, people) {
-      const insert = db.prepare('INSERT INTO hike_participants (hID, position, name, phone) VALUES (?, ?, ?, ?)');
-      people.forEach((person, index) => insert.run(hID, index + 1, person.name, person.phone ?? null));
+      people.forEach((person, index) =>
+        insertParticipant.run(hID, index + 1, person.name, person.phone ?? null));
     },
-
-
 
     listOwnedOpen(uID) {
       return db.prepare(`SELECT * FROM hikes WHERE uID = ? AND returned_at IS NULL

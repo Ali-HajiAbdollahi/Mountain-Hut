@@ -70,6 +70,9 @@ export function createBookingChangeService(bookings, slots) {
         if (!current || current.uID !== user.uID) {
           throw new NotFoundError('Booking not found');
         }
+        if (current.status === 'cancelled') {
+          throw new ConflictError('A cancelled booking cannot be changed');
+        }
 
         requireChangeWindow(current.start_time);
 
@@ -111,12 +114,12 @@ export function createBookingChangeService(bookings, slots) {
         if (seatingChanged) {
           bookings.removeAssignments(id);
           const assignments = allocateTables(slots.tables(tsID), partySize);
-          bookings.update(id, { tsID, n_people: partySize });
+          bookings.update(id, { tsID, n_people: partySize }, user.uID);
           bookings.assign(id, tsID, assignments);
         }
 
         if (replaceRequirements) {
-          bookings.replaceRequirements(id, requirements);
+          bookings.replaceRequirements(id, requirements, user.uID);
         }
 
         return bookings.find(id);
