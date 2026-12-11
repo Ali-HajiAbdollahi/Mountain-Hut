@@ -25,4 +25,8 @@ class UserMessages {
       'Please check your hike details and try again.';
   static const String hikeRegistrationConnection =
       'Could not reach the server. Try again.';
+
+  static const String reservationUpdated = 'Reservation updated.';
+  static const String reservationUpdateFailed =
+      "We couldn't update this reservation. Please try again.";
 }
