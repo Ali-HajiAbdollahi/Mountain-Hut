@@ -5,13 +5,13 @@ import '../../../../core/errors/user_messages.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/reservation_edit_draft.dart';
+import 'reservation_dietary_editor.dart';
 import 'reservation_guests_editor.dart';
 
 typedef SaveReservationCallback =
     Future<void> Function(ReservationEditResult result);
 
 /// Opens the staff reservation edit sheet. Resolves to `true` when saved.
-/// The real API call is plugged in through [onSave] (MH-228).
 Future<bool?> showReservationEditSheet(
   BuildContext context, {
   required Map<String, dynamic> booking,
@@ -64,7 +64,8 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
     _originalPartySize = _draft.partySize;
   }
 
-  void _clearError() => setState(() => _error = null);
+  /// Rebuilds the sheet after an edit and hides any stale error.
+  void _changed() => setState(() => _error = null);
 
   void _setPartySize(int size) {
     if (size < ReservationEditDraft.minPartySize ||
@@ -74,6 +75,10 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
     }
     setState(() {
       _draft.partySize = size;
+      for (final need in _draft.needs) {
+        final people = need.people;
+        if (people != null && people > size) need.people = null;
+      }
       _error = null;
     });
   }
@@ -186,7 +191,23 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
                           setState(() => _draft.guests.add(ReservationGuest())),
                       onRemove: (guest) =>
                           setState(() => _draft.guests.remove(guest)),
-                      onChanged: _clearError,
+                      onChanged: _changed,
+                    ),
+                    // --- MH-226: dietary restrictions & allergies ---
+                    const SizedBox(height: AppConstants.spacingLg),
+                    Text(
+                      'Dietary restrictions & allergies',
+                      style: textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: AppConstants.spacingSm),
+                    ReservationDietaryEditor(
+                      needs: _draft.needs,
+                      partySize: _draft.partySize,
+                      onAdd: () =>
+                          setState(() => _draft.needs.add(DietaryNeed())),
+                      onRemove: (need) =>
+                          setState(() => _draft.needs.remove(need)),
+                      onChanged: _changed,
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: AppConstants.spacingMd),
