@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/reservation_edit_draft.dart';
 import 'reservation_dietary_editor.dart';
 import 'reservation_guests_editor.dart';
+import 'reservation_table_selector.dart';
 
 typedef SaveReservationCallback =
     Future<void> Function(ReservationEditResult result);
@@ -17,20 +18,15 @@ Future<bool?> showReservationEditSheet(
   required Map<String, dynamic> booking,
   required String hikerName,
   required SaveReservationCallback onSave,
+  List<TableOption> tables = const [],
 }) => showModalBottomSheet<bool>(
   context: context,
   isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: AppColors.surface,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(
-      top: Radius.circular(AppConstants.radiusLg),
-    ),
-  ),
   builder: (_) => ReservationEditSheet(
     booking: booking,
     hikerName: hikerName,
     onSave: onSave,
+    tables: tables,
   ),
 );
 
@@ -39,12 +35,14 @@ class ReservationEditSheet extends StatefulWidget {
     required this.booking,
     required this.hikerName,
     required this.onSave,
+    this.tables = const [],
     super.key,
   });
 
   final Map<String, dynamic> booking;
   final String hikerName;
   final SaveReservationCallback onSave;
+  final List<TableOption> tables;
 
   @override
   State<ReservationEditSheet> createState() => _ReservationEditSheetState();
@@ -54,6 +52,7 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
   final _formKey = GlobalKey<FormState>();
   late final ReservationEditDraft _draft;
   late final int _originalPartySize;
+  late final int? _originalTableId;
   bool _saving = false;
   String? _error;
 
@@ -62,6 +61,7 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
     super.initState();
     _draft = ReservationEditDraft.fromBooking(widget.booking);
     _originalPartySize = _draft.partySize;
+    _originalTableId = _draft.tableId;
   }
 
   /// Rebuilds the sheet after an edit and hides any stale error.
@@ -110,6 +110,22 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
         _saving = false;
         _error = UserMessages.reservationUpdateFailed;
       });
+    }
+
+    final tableId = _draft.tableId;
+    if (tableId != null) {
+      final table = widget.tables.where((t) => t.id == tableId).firstOrNull;
+      if (table != null &&
+          table.seatsFreeFor(
+                currentTableId: _originalTableId,
+                currentPartySize: _originalPartySize,
+              ) <
+              _draft.partySize) {
+        setState(
+          () => _error = 'The selected table does not have enough free seats.',
+        );
+        return;
+      }
     }
   }
 
@@ -209,6 +225,23 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
                           setState(() => _draft.needs.remove(need)),
                       onChanged: _changed,
                     ),
+                    // --- MH-227: table reassignment ---
+                    if (widget.tables.isNotEmpty) ...[
+                      const SizedBox(height: AppConstants.spacingLg),
+                      Text('Table', style: textTheme.labelLarge),
+                      const SizedBox(height: AppConstants.spacingSm),
+                      ReservationTableSelector(
+                        tables: widget.tables,
+                        selectedId: _draft.tableId,
+                        currentTableId: _originalTableId,
+                        currentPartySize: _originalPartySize,
+                        partySize: _draft.partySize,
+                        onSelected: (id) => setState(() {
+                          _draft.tableId = id;
+                          _error = null;
+                        }),
+                      ),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: AppConstants.spacingMd),
                       Container(

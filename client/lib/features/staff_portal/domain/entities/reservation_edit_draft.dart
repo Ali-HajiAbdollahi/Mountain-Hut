@@ -32,15 +32,15 @@ class ReservationEditResult {
     required this.partySize,
     required this.guestNames,
     required this.requirements,
+    this.tableId,
   });
 
   final int partySize;
-
-  /// UI-only for now: the server stores no per-guest data.
   final List<String> guestNames;
-
-  /// Shape: {n_people?, description, allergy}.
   final List<Map<String, dynamic>> requirements;
+
+  /// Table chosen by staff; null when no table data is available.
+  final int? tableId;
 }
 
 class ReservationEditDraft {
@@ -48,6 +48,7 @@ class ReservationEditDraft {
     required this.partySize,
     List<ReservationGuest>? guests,
     List<DietaryNeed>? needs,
+    this.tableId,
   }) : guests = guests ?? [],
        needs = needs ?? [];
 
@@ -60,11 +61,13 @@ class ReservationEditDraft {
   int partySize;
   final List<ReservationGuest> guests;
   final List<DietaryNeed> needs;
+  int? tableId;
 
   factory ReservationEditDraft.fromBooking(Map<String, dynamic> booking) {
-    final raw = booking['requirements']; // VERIFICARE la chiave
+    final raw = booking['requirements'];
     return ReservationEditDraft(
       partySize: (booking['n_people'] as num?)?.toInt() ?? minPartySize,
+      tableId: ((booking['tableID'] ?? booking['table_id']) as num?)?.toInt(),
       needs: [
         if (raw is List)
           for (final item in raw.whereType<Map<String, dynamic>>())
@@ -109,5 +112,6 @@ class ReservationEditDraft {
         if (guest.name.trim().isNotEmpty) guest.name.trim(),
     ],
     requirements: [for (final need in needs) need.toJson()],
+    tableId: tableId,
   );
 }
