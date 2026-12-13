@@ -7,7 +7,7 @@ import {
   ValidationError,
 } from '../errors.js';
 import { onlyKeys, positiveInt } from '../domain/validation.js';
-import { slotTime } from '../domain/time.js';
+import { dateOnly, slotTime } from '../domain/time.js';
 import { allocateTables } from '../domain/allocateTables.js';
 
 function requireSlotNotStarted(startTime, now = Date.now()) {
@@ -100,6 +100,17 @@ function hikerInput(value) {
 
 export function createStaffBookingService(users, bookings, slots, auth) {
   return {
+    listForStaff(query, user) {
+      if (!isStaff(user)) throw new ForbiddenError('Staff account required');
+      onlyKeys(query, ['date', 'status']);
+      const { date, status } = query;
+      if (date !== undefined) dateOnly(date);
+      if (status !== undefined && !['active', 'cancelled'].includes(status)) {
+        throw new ValidationError('Invalid booking status');
+      }
+      return bookings.listForStaff({ date, status });
+    },
+
     searchHikers(query, employee) {
       if (!isStaff(employee)) {
         throw new ForbiddenError('Employee account required');
