@@ -110,13 +110,6 @@ describe('POST /api/hikes with participants', () => {
     expect((await marco.post(`/api/hikes/${hID}/complete`).send({})).body.hike).toMatchObject(expected);
   });
 
-  it('does not count the legacy backfilled owner as known party information', async () => {
-    const hID = (await register(marco, {})).body.hike.hID;
-    ctx.db.prepare('INSERT INTO hike_party_members (hID, position, name) VALUES (?, 1, ?)').run(hID, 'Marco');
-    expect((await marco.get(`/api/hikes/${hID}`)).body.hike)
-      .toMatchObject({ party_size: null, participants: [], party_members: [{ name: 'Marco' }] });
-  });
-
   it('reads the number of older participant rows when no size was stored', async () => {
     const hID = (await register(marco, {})).body.hike.hID;
     ctx.db.prepare('INSERT INTO hike_participants (hID, position, name) VALUES (?, 1, ?)').run(hID, 'Sara');

@@ -70,13 +70,22 @@ export function createSlotDao(db) {
       for (const t of rows) insertTable.run(id,t.table_no,t.seats);
     },
 
+    // Only active bookings stop a week from being replaced: the ones cancelled by the staff
+    // (MH-15) are removed together with their slots by deleteWeek.
     targetHasBookings(from, to) {
       return Boolean(db.prepare(`
         SELECT 1 FROM bookings b JOIN timeslots s ON s.tsID = b.tsID
-        WHERE s.start_time >= ? AND s.start_time < ? LIMIT 1
+        WHERE s.start_time >= ? AND s.start_time < ? AND b.cancelled_at IS NULL LIMIT 1
       `).get(from, to));
     },
+    // Call it only once targetHasBookings has returned false. bookings.tsID has no ON DELETE
+    // CASCADE, so the cancelled bookings of the week are deleted first (their requirements
+    // go with them); they no longer hold any table.
     deleteWeek(from, to) {
+      db.prepare(`
+        DELETE FROM bookings WHERE cancelled_at IS NOT NULL AND tsID IN
+          (SELECT tsID FROM timeslots WHERE start_time >= ? AND start_time < ?)
+      `).run(from, to);
       return Number(db.prepare(
         'DELETE FROM timeslots WHERE start_time >= ? AND start_time < ?'
       ).run(from, to).changes);

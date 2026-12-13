@@ -62,6 +62,13 @@ CREATE TABLE bookings (
   n_people       INTEGER NOT NULL CHECK (n_people > 0),
   created_at     TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_by     INTEGER REFERENCES users(uID),   -- employee, NULL if booked via the web
+  -- Last change (MH-13) and cancellation by the staff (MH-15), in UTC like created_at.
+  -- cancelled_at NULL => the booking is active. A hiker who cancels their own booking deletes it (MH-08).
+  updated_at     TEXT,
+  updated_by     INTEGER REFERENCES users(uID) CHECK ((updated_at IS NULL) = (updated_by IS NULL)),
+  cancelled_at   TEXT,
+  cancelled_by   INTEGER REFERENCES users(uID) CHECK ((cancelled_at IS NULL) = (cancelled_by IS NULL)),
+  cancel_reason  TEXT CHECK (cancel_reason IS NULL OR (cancelled_at IS NOT NULL AND length(trim(cancel_reason)) > 0)),
   UNIQUE (bID, tsID)                               -- needed as target of the composite FK below
 ) STRICT;
  
@@ -114,7 +121,17 @@ CREATE TABLE hike_waypoints (
   name      TEXT    NOT NULL,
   PRIMARY KEY (hID, position)
 ) STRICT;
- 
+
+-- People of the party of a hike, in order (MH-23, MH-260). The list may be partial: hikes.party_size
+-- can be larger than the number of rows. NULL party_size and no rows => party unknown.
+CREATE TABLE hike_participants (
+  hID       INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
+  position  INTEGER NOT NULL CHECK (position > 0),
+  name      TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+  phone     TEXT    CHECK (phone IS NULL OR length(trim(phone)) > 0),
+  PRIMARY KEY (hID, position)
+) STRICT;
+
 -- Prevents assigning a table more seats than it has.
 CREATE TRIGGER booking_tables_capacity_ins
 BEFORE INSERT ON booking_tables
@@ -156,14 +173,6 @@ CREATE INDEX idx_hikes_user         ON hikes(uID);
 -- Only hikes not yet closed, ordered by expected return (MH-21).
 CREATE INDEX idx_hikes_active       ON hikes(expected_return) WHERE returned_at IS NULL;
 
-CREATE TABLE IF NOT EXISTS hike_participants (
-  hID INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
-  position INTEGER NOT NULL CHECK (position > 0),
-  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-  phone TEXT,
-  PRIMARY KEY (hID, position)
-) STRICT;
-
 CREATE TABLE IF NOT EXISTS overdue_alerts (
   alert_id INTEGER PRIMARY KEY,
   hID INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
@@ -186,11 +195,3 @@ CREATE TABLE IF NOT EXISTS overdue_alert_acknowledgements (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS idx_alerts_delivery
   ON overdue_alerts(email_state, next_attempt_at);
-
-  CREATE TABLE hike_party_members (
-  hID       INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
-  position  INTEGER NOT NULL CHECK (position > 0),
-  name      TEXT NOT NULL CHECK (length(trim(name)) > 0),
-  phone     TEXT CHECK (phone IS NULL OR length(trim(phone)) > 0),
-  PRIMARY KEY (hID, position)
-) STRICT;
