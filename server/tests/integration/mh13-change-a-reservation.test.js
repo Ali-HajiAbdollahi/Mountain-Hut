@@ -1,6 +1,7 @@
-// MH-13 Change a reservation — integration tests (booking DAO on the real schema and seed)
+// MH-13 Change a reservation — integration tests (booking DAO on the real schema and seed, HTTP API)
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addEmployee, addHiker, addSlot, createTestContext, freezeTime, loginAs, seatsOf } from '../helpers/app.js';
 import { openDb } from '../../db.js';
 import { createBookingDao } from '../../dao/bookingDao.js';
 import { ConflictError, ValidationError } from '../../errors.js';
@@ -130,5 +131,132 @@ describe('MH-258 record the last update', () => {
     expect(() => db.prepare('UPDATE bookings SET updated_by = 1 WHERE bID = 1').run()).toThrow();
     expect(() => db.prepare('UPDATE bookings SET updated_at = CURRENT_TIMESTAMP WHERE bID = 1').run())
       .toThrow();
+  });
+});
+
+describe('PATCH /api/staff/bookings/:id', () => {
+  let ctx, marco, employee, warden, staff, lunch, dinner, bID;
+
+  const book = async (hiker, tsID = lunch, n_people = 4) => (await staff.post('/api/staff/bookings').send({
+    hiker, tsID, n_people, requirements: [{ description: 'Vegan', allergy: false, n_people: 1 }],
+  })).body.booking.bID;
+  const change = (body, id = bID, agent = staff) => agent.patch(`/api/staff/bookings/${id}`).send(body);
+
+  beforeEach(async () => {
+    freezeTime();
+    ctx = createTestContext();
+    marco = addHiker(ctx);
+    employee = addEmployee(ctx);
+    warden = addEmployee(ctx, { name: 'Walter Rossi', email: 'walter@hut.it' });
+    ctx.db.prepare("UPDATE users SET role = 'warden' WHERE uID = ?").run(warden.uID);
+    lunch = addSlot(ctx, '2026-12-05 12:00', '2026-12-05 13:00', { 1: 4, 2: 6 });
+    dinner = addSlot(ctx, '2026-12-05 19:00', '2026-12-05 20:30', { 1: 4, 2: 4 });
+    staff = await loginAs(ctx, 'elena@hut.it');
+    bID = await book({ mode: 'existing', uID: marco.uID });
+    ctx.mail.sent.length = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('the employee changes size, requirements and tables, and the hiker is emailed', async () => {
+    const res = await change({
+      n_people: 6,
+      requirements: [{ description: 'Peanuts', allergy: true, n_people: 1 }],
+      tables: [{ table_no: 2, seats: 6 }],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.booking).toMatchObject({
+      bID, tsID: lunch, n_people: 6, status: 'active', updated_by: employee.uID,
+      tables: [{ table_no: 2, seats: 6 }],
+      requirements: [expect.objectContaining({ description: 'Peanuts', allergy: true, n_people: 1 })],
+    });
+    expect(res.body.notification).toMatchObject({ status: 'accepted' });
+    expect(seatsOf(ctx, bID)).toEqual({ 2: 6 });
+    expect(ctx.mail.sent).toEqual([expect.objectContaining({
+      to: 'marco@mail.it', subject: `Mountain Hut: Your Booking has been Updated (Ref: MH-${bID})`,
+    })]);
+    expect(ctx.mail.sent[0].text).toContain('Party size: 6');
+  });
+
+  it('the warden can change a reservation too', async () => {
+    const wardenAgent = await loginAs(ctx, 'walter@hut.it');
+    const res = await change({ n_people: 2 }, bID, wardenAgent);
+    expect(res.status).toBe(200);
+    expect(res.body.booking).toMatchObject({ n_people: 2, updated_by: warden.uID });
+  });
+
+  it('moves the party to another meal and seats it automatically', async () => {
+    const res = await change({ tsID: dinner });
+    expect(res.status).toBe(200);
+    expect(res.body.booking).toMatchObject({ tsID: dinner, start_time: '2026-12-05 19:00', n_people: 4 });
+    expect(seatsOf(ctx, bID)).toEqual({ 1: 4 });
+    const atLunch = ctx.db.prepare('SELECT COUNT(*) AS n FROM booking_tables WHERE tsID = ?').get(lunch);
+    expect(atLunch.n).toBe(0);
+  });
+
+  it('keeps the tables when only the requirements change', async () => {
+    const before = seatsOf(ctx, bID);
+    const res = await change({ requirements: [] });
+    expect(res.status).toBe(200);
+    expect(res.body.booking.requirements).toEqual([]);
+    expect(seatsOf(ctx, bID)).toEqual(before);
+  });
+
+  it('tables: null seats the party again automatically', async () => {
+    await change({ tables: [{ table_no: 2, seats: 4 }] });
+    expect((await change({ tables: null })).status).toBe(200);
+    expect(seatsOf(ctx, bID)).toEqual({ 1: 4 });
+  });
+
+  it('the hiker sees the new details and who changed them', async () => {
+    await change({ n_people: 3 });
+    const res = await (await loginAs(ctx, 'marco@mail.it')).get(`/api/bookings/${bID}`);
+    expect(res.body).toMatchObject({ n_people: 3, updated_by: employee.uID });
+  });
+
+  it('the change is kept even if the email cannot be sent', async () => {
+    ctx.mail.send = async () => { throw new Error('SMTP down'); };
+    const res = await change({ n_people: 3 });
+    expect(res.status).toBe(200);
+    expect(res.body.notification).toEqual({ status: 'failed' });
+    expect(res.body.booking.n_people).toBe(3);
+  });
+
+  it.each([
+    ['an empty change', {}],
+    ['seats that do not match the party', { tables: [{ table_no: 2, seats: 3 }] }],
+  ])('rejects %s with 400', async (_, body) => {
+    expect((await change(body)).status).toBe(400);
+  });
+
+  it('rejects an invalid id with 400 and unknown reservations or slots with 404', async () => {
+    expect((await staff.patch('/api/staff/bookings/abc').send({ n_people: 2 })).status).toBe(400);
+    expect((await change({ n_people: 2 }, 999)).status).toBe(404);
+    expect((await change({ tsID: 999 })).status).toBe(404);
+  });
+
+  it('refuses a party that does not fit, keeping the original reservation', async () => {
+    const before = (await staff.get('/api/staff/bookings')).body[0];
+    const res = await change({ n_people: 11, requirements: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('Not enough free seats');
+    expect((await staff.get('/api/staff/bookings')).body[0]).toEqual(before);
+  });
+
+  it('refuses to move the hiker to a meal they have already booked', async () => {
+    await book({ mode: 'existing', uID: marco.uID }, dinner, 2);
+    const res = await change({ tsID: dinner });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('Hiker already booked this slot');
+  });
+
+  it('refuses a change to a meal that has started, or a move to one', async () => {
+    const past = addSlot(ctx, '2026-11-30 12:00', '2026-11-30 13:00', { 1: 4 });
+    const old = Number(ctx.db.prepare(`INSERT INTO bookings (tsID, uID, contact_name, n_people)
+      VALUES (?, ?, 'Marco Bianchi', 2)`).run(past, marco.uID).lastInsertRowid);
+    expect((await change({ n_people: 3 }, old)).status).toBe(409);
+    expect((await change({ tsID: past })).status).toBe(409);
   });
 });

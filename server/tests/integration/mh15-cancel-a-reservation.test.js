@@ -1,6 +1,8 @@
-// MH-15 Cancel a reservation — integration tests (booking and slot DAOs on the real schema and seed)
+// MH-15 Cancel a reservation — integration tests (booking and slot DAOs on the real schema and seed, HTTP API)
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { addEmployee, addHiker, addSlot, createTestContext, freezeTime, loginAs, seatsOf } from '../helpers/app.js';
 import { openDb } from '../../db.js';
 import { createBookingDao } from '../../dao/bookingDao.js';
 import { createSlotDao } from '../../dao/slotDao.js';
@@ -133,5 +135,155 @@ describe('MH-253 booking status in the database', () => {
 
   it('refuses a reason on an active booking', () => {
     expect(() => db.prepare("UPDATE bookings SET cancel_reason = 'x' WHERE bID = 1").run()).toThrow();
+  });
+});
+
+describe('Reservations of the hut through the HTTP API', () => {
+  let ctx, marco, warden, staff, wardenAgent, lunch, bID, temporary;
+
+  const book = async (hiker, n_people = 4) => (await staff.post('/api/staff/bookings').send({
+    hiker, tsID: lunch, n_people, requirements: [{ description: 'Nut allergy', allergy: true, n_people: 1 }],
+  })).body.booking.bID;
+  const cancel = (body, id = bID, agent = wardenAgent) =>
+    agent.post(`/api/staff/bookings/${id}/cancel`).send(body);
+
+  beforeEach(async () => {
+    freezeTime();
+    ctx = createTestContext();
+    marco = addHiker(ctx);
+    addEmployee(ctx);
+    warden = addEmployee(ctx, { name: 'Walter Rossi', email: 'walter@hut.it' });
+    ctx.db.prepare("UPDATE users SET role = 'warden' WHERE uID = ?").run(warden.uID);
+    lunch = addSlot(ctx, '2026-12-05 12:00', '2026-12-05 13:00', { 1: 4, 2: 6 });
+    staff = await loginAs(ctx, 'elena@hut.it');
+    wardenAgent = await loginAs(ctx, 'walter@hut.it');
+    bID = await book({ mode: 'existing', uID: marco.uID });
+    temporary = await book({ mode: 'temporary', name: 'Rossi Group' }, 2);
+    ctx.mail.sent.length = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('POST /api/staff/bookings/:id/cancel', () => {
+    it('the warden cancels the reservation and the hiker is emailed with the reason', async () => {
+      const res = await cancel({ reason: ' Kitchen closed ' });
+      expect(res.status).toBe(200);
+      expect(res.body.booking).toMatchObject({
+        bID, status: 'cancelled', cancelled_by: warden.uID, cancel_reason: 'Kitchen closed', tables: [],
+        requirements: [expect.objectContaining({ description: 'Nut allergy' })],
+      });
+      expect(res.body.booking.cancelled_at).toMatch(TIMESTAMP);
+      expect(res.body.notification).toMatchObject({ status: 'accepted' });
+      expect(seatsOf(ctx, bID)).toEqual({});
+      expect(ctx.mail.sent).toEqual([expect.objectContaining({
+        to: 'marco@mail.it', subject: `Mountain Hut: reservation cancelled (MH-${bID})`,
+      })]);
+      expect(ctx.mail.sent[0].text).toContain('Reason: Kitchen closed');
+      expect(ctx.mail.sent[0].text).toContain('Meal: 2026-12-05 12:00 (Europe/Rome)');
+    });
+
+    it('works without a body and without a reason', async () => {
+      const res = await wardenAgent.post(`/api/staff/bookings/${bID}/cancel`);
+      expect(res.status).toBe(200);
+      expect(res.body.booking).toMatchObject({ status: 'cancelled', cancel_reason: null });
+      expect(ctx.mail.sent[0].text).not.toContain('Reason');
+    });
+
+    it('frees the seats for other parties', async () => {
+      await cancel({});
+      expect((await staff.post('/api/staff/bookings').send({
+        hiker: { mode: 'temporary', name: 'Bianchi Group' }, tsID: lunch, n_people: 8,
+      })).status).toBe(201);
+    });
+
+    it('only the warden can cancel', async () => {
+      const marcoAgent = await loginAs(ctx, 'marco@mail.it');
+      expect((await cancel({}, bID, staff)).status).toBe(403);
+      expect((await cancel({}, bID, marcoAgent)).status).toBe(403);
+      expect((await cancel({}, bID, request(ctx.app))).status).toBe(401);
+      expect((await staff.get('/api/staff/bookings').query({ status: 'cancelled' })).body).toEqual([]);
+    });
+
+    it('a reservation cannot be cancelled twice', async () => {
+      await cancel({ reason: 'First' });
+      const res = await cancel({ reason: 'Second' });
+      expect(res.status).toBe(409);
+      expect((await staff.get('/api/staff/bookings')).body[0].cancel_reason).toBe('First');
+    });
+
+    it.each([
+      ['a blank reason', { reason: '  ' }],
+    ])('rejects %s with 400', async (_, body) => {
+      expect((await cancel(body)).status).toBe(400);
+    });
+
+    it('rejects an invalid id with 400 and an unknown reservation with 404', async () => {
+      expect((await wardenAgent.post('/api/staff/bookings/x/cancel').send({})).status).toBe(400);
+      expect((await cancel({}, 999)).status).toBe(404);
+    });
+  });
+
+  describe('after the cancellation (MH-265)', () => {
+    let marcoAgent;
+
+    beforeEach(async () => {
+      await cancel({ reason: 'Kitchen closed' });
+      marcoAgent = await loginAs(ctx, 'marco@mail.it');
+    });
+
+    it('the hiker still sees the reservation as cancelled', async () => {
+      const res = await marcoAgent.get('/api/bookings');
+      expect(res.body).toEqual([expect.objectContaining({ bID, status: 'cancelled', cancel_reason: 'Kitchen closed' })]);
+    });
+
+    it('the hiker can neither delete nor change it', async () => {
+      expect((await marcoAgent.delete(`/api/bookings/${bID}`)).status).toBe(409);
+      expect((await marcoAgent.patch(`/api/bookings/${bID}`).send({ n_people: 2 })).status).toBe(409);
+      expect((await marcoAgent.get(`/api/bookings/${bID}`)).body.status).toBe('cancelled');
+    });
+
+    it('the staff cannot change it', async () => {
+      expect((await staff.patch(`/api/staff/bookings/${bID}`).send({ n_people: 2 })).status).toBe(409);
+    });
+  });
+
+  describe('GET /api/staff/bookings', () => {
+    it('lists the reservations of the hut for employees and wardens', async () => {
+      await cancel({}, temporary);
+      for (const agent of [staff, wardenAgent]) {
+        const res = await agent.get('/api/staff/bookings');
+        expect(res.status).toBe(200);
+        expect(res.body.map(b => [b.bID, b.status])).toEqual([[bID, 'active'], [temporary, 'cancelled']]);
+      }
+    });
+
+    it('filters by date and status', async () => {
+      await cancel({}, temporary);
+      expect((await staff.get('/api/staff/bookings').query({ status: 'cancelled' })).body.map(b => b.bID))
+        .toEqual([temporary]);
+      expect((await staff.get('/api/staff/bookings').query({ date: '2026-12-05', status: 'active' })).body
+        .map(b => b.bID)).toEqual([bID]);
+      expect((await staff.get('/api/staff/bookings').query({ date: '2026-12-06' })).body).toEqual([]);
+    });
+
+    it('rejects invalid filters with 400', async () => {
+      expect((await staff.get('/api/staff/bookings').query({ date: '5/12/2026' })).status).toBe(400);
+      expect((await staff.get('/api/staff/bookings').query({ status: 'deleted' })).status).toBe(400);
+      expect((await staff.get('/api/staff/bookings').query({ uID: 1 })).status).toBe(400);
+    });
+  });
+
+  describe('MH-262 the warden can use the other staff operations', () => {
+    it('searches hikers and books for them', async () => {
+      expect((await wardenAgent.get('/api/staff/hikers').query({ query: 'marco' })).body.hikers)
+        .toEqual([expect.objectContaining({ uID: marco.uID })]);
+      const res = await wardenAgent.post('/api/staff/bookings').send({
+        hiker: { mode: 'temporary', name: 'Verdi Group' }, tsID: lunch, n_people: 2,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.booking.created_by).toBe(warden.uID);
+    });
   });
 });
