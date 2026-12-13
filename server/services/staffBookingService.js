@@ -1,3 +1,4 @@
+import { updateStaffReservation } from './staffReservationChange.js';
 import { isStaff } from '../domain/staffRoles.js';
 import { randomBytes } from 'node:crypto';
 import {
@@ -64,6 +65,10 @@ function hikerInput(value) {
 
 export function createStaffBookingService(users, bookings, slots, auth) {
   return {
+    updateForStaff(id, body, user) {
+      return updateStaffReservation(bookings, slots, id, body, user);
+    },
+
     cancelAsWarden(id, body, user) {
       if (user?.role !== 'warden') throw new ForbiddenError('Warden required');
       onlyKeys(body, ['reason']);
