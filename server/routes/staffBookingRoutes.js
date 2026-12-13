@@ -36,5 +36,11 @@ export function createStaffBookingRouter(service) {
     res.json({ booking: change.saved, notification });
   });
 
+  router.patch('/bookings/:id', async (req, res) => {
+    const change = service.updateForStaff(pathId(req.params.id), req.body, req.user);
+    const notification = await notifyStaffChange(req.app.locals.mail, service, change);
+    res.json({ booking: change.saved, notification });
+  });
+
   return router;
 }
