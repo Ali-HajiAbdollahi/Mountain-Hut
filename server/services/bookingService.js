@@ -25,9 +25,17 @@ export function createBookingService(bookings,slots) {
   return {
     owned,
     cancel(id, user) {
-      if (!bookings.cancelOwned(id, user.uID)) {
-        throw new NotFoundError('Booking not found');
-      }
+      if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
+      // MH-08 has no time limit. Keep the staff cancellation history visible.
+      return bookings.atomic(() => {
+        const booking = owned(id, user);
+        if (booking.status === 'cancelled') {
+          throw new ConflictError('Booking already cancelled by staff');
+        }
+        if (!bookings.cancelOwned(id, user.uID)) {
+          throw new NotFoundError('Booking not found');
+        }
+      });
     },
     list: user=>bookings.listForUser(user.uID),
     create(body,user) {
