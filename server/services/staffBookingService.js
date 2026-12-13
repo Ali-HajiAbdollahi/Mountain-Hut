@@ -1,3 +1,4 @@
+import { isStaff } from '../domain/staffRoles.js';
 import { randomBytes } from 'node:crypto';
 import {
   ConflictError,
@@ -100,7 +101,7 @@ function hikerInput(value) {
 export function createStaffBookingService(users, bookings, slots, auth) {
   return {
     searchHikers(query, employee) {
-      if (employee.role !== 'employee') {
+      if (!isStaff(employee)) {
         throw new ForbiddenError('Employee account required');
       }
 
@@ -112,7 +113,7 @@ export function createStaffBookingService(users, bookings, slots, auth) {
     },
 
     create(body, employee) {
-      if (employee.role !== 'employee') {
+      if (!isStaff(employee)) {
         throw new ForbiddenError('Employee account required');
       }
 
