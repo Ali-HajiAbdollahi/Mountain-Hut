@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { requireRole } from '../middleware/auth.js';
+import { pathId } from '../domain/validation.js';
+import { notifyStaffChange } from '../services/staffNotificationService.js';
+import { requireRole, requireWarden } from '../middleware/auth.js';
 
 export function createStaffBookingRouter(service) {
   const router = Router();
@@ -26,6 +28,12 @@ export function createStaffBookingRouter(service) {
         booking,
         ...(generatedPassword ? { generatedPassword } : {}),
       });
+  });
+
+  router.post('/bookings/:id/cancel', requireWarden, async (req, res) => {
+    const change = service.cancelAsWarden(pathId(req.params.id), req.body ?? {}, req.user);
+    const notification = await notifyStaffChange(req.app.locals.mail, service, change);
+    res.json({ booking: change.saved, notification });
   });
 
   return router;

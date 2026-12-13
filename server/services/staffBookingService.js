@@ -100,6 +100,29 @@ function hikerInput(value) {
 
 export function createStaffBookingService(users, bookings, slots, auth) {
   return {
+    cancelAsWarden(id, body, user) {
+      if (user?.role !== 'warden') throw new ForbiddenError('Warden required');
+      onlyKeys(body, ['reason']);
+      if (body.reason != null &&
+          (typeof body.reason !== 'string' || !body.reason.trim())) {
+        throw new ValidationError('Invalid cancellation reason');
+      }
+      const reason = body.reason?.trim() ?? null;
+      return bookings.atomic(() => {
+        const original = bookings.find(id);
+        if (!original) throw new NotFoundError('Booking not found');
+        if (!bookings.cancel(id, user.uID, reason)) {
+          throw new ConflictError('Booking already cancelled');
+        }
+        return { original, saved: bookings.find(id) };
+      });
+    },
+
+    recipient(booking) {
+      if (booking.uID == null) return null;
+      return users.findById(booking.uID)?.email ?? null;
+    },
+
     listForStaff(query, user) {
       if (!isStaff(user)) throw new ForbiddenError('Staff account required');
       onlyKeys(query, ['date', 'status']);
