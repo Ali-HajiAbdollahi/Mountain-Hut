@@ -7,6 +7,7 @@ function saveChanges(bookings, slots, original, patch, actor) {
   const { tsID, n_people, reseat, tables, requirements } = patch;
   const id = original.bID;
   if (reseat) {
+    // Release before changing the composite FK. Any failure rolls this back.
     bookings.removeAssignments(id);
     bookings.update(id, { tsID, n_people }, actor);
     const chosen = tables ?? allocateTables(slots.tables(tsID), n_people);
@@ -29,8 +30,9 @@ export function updateStaffReservation(bookings, slots, id, body, user) {
       throw new ConflictError('A cancelled booking cannot be changed');
     }
     const patch = staffPatch(body, original, slots);
-    if (patch.tsID !== original.tsID) {
-      throw new ConflictError('Only same-slot edits are supported');
+    if (patch.tsID !== original.tsID && original.uID != null &&
+        bookings.duplicate(original.uID, patch.tsID)) {
+      throw new ConflictError('Hiker already booked this slot');
     }
     const saved = saveChanges(bookings, slots, original, patch, user.uID);
     return { original, saved };
