@@ -10,6 +10,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../widgets/cancel_booking_modal.dart';
 import '../widgets/modify_reservation_modal.dart';
+import '../../../booking/presentation/widgets/email_changes_notice.dart';
 
 class MyBookingsPage extends StatefulWidget {
   const MyBookingsPage({required this.api, this.authRepository, super.key});
@@ -373,6 +374,8 @@ class _BookingCard extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppConstants.spacingSm),
+            const EmailChangesNotice(compact: true),
             const SizedBox(height: AppConstants.spacingSm),
             if (modifiable) ...[
               _BookingPolicyBox(until: _modifiableUntil(booking['start_time'])),
