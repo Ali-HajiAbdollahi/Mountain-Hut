@@ -1,6 +1,8 @@
-// MH-25 Access emergency details — integration tests (hike DAO on the real schema and seed)
+// MH-25 Access emergency details — integration tests (hike DAO on the real schema and seed, HTTP API)
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { addEmployee, addHiker, createTestContext, freezeTime, loginAs } from '../helpers/app.js';
 import { openDb } from '../../db.js';
 import { createHikeDao } from '../../dao/hikeDao.js';
 
@@ -106,5 +108,93 @@ describe('MH-260 a single table for the party of a hike', () => {
     const before = hikeCount();
     expect(() => dao.createWithParty({ uID: 2, ...HIKE }, [], [{ name: '  ' }])).toThrow();
     expect(hikeCount()).toBe(before);
+  });
+});
+
+describe('GET /api/hikes/:id/emergency', () => {
+  let ctx, marco, wardenAgent, overdue;
+
+  const hike = (times, waypoints = [], participants = [], party_size) => ctx.hikeDao.createWithParty(
+    { uID: marco.uID, destination: 'Chiaretto Lake', route: 'via the east ridge', ...times, party_size },
+    waypoints, participants,
+  ).hID;
+  const emergency = (id, agent = wardenAgent) => agent.get(`/api/hikes/${id}/emergency`);
+
+  beforeEach(async () => {
+    freezeTime();
+    ctx = createTestContext();
+    marco = addHiker(ctx);
+    addEmployee(ctx);
+    const warden = addEmployee(ctx, { name: 'Walter Rossi', email: 'walter@hut.it' });
+    ctx.db.prepare("UPDATE users SET role = 'warden' WHERE uID = ?").run(warden.uID);
+    wardenAgent = await loginAs(ctx, 'walter@hut.it');
+    overdue = hike(
+      { departure_time: '2026-12-01 05:00', expected_return: '2026-12-01 07:00' },
+      [{ name: 'Vizo Mozzo' }, { name: 'Colle del Pas' }],
+      [{ name: 'Sara Verdi', phone: '3331112222' }, { name: 'Luca Neri' }],
+      3,
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('the warden gets the route, the times, the hiker\'s contacts and the party of an overdue hike', async () => {
+    const res = await emergency(overdue);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toMatchObject({
+      hID: overdue,
+      destination: 'Chiaretto Lake',
+      route: 'via the east ridge',
+      departure_time: '2026-12-01 05:00',
+      expected_return: '2026-12-01 07:00',
+      overdue: true,
+      hiker: { uID: marco.uID, name: 'Marco Bianchi', email: 'marco@mail.it', phone: '3332220000' },
+      waypoints: [{ position: 1, name: 'Vizo Mozzo' }, { position: 2, name: 'Colle del Pas' }],
+      party_size: 3,
+      participants: [
+        { position: 1, name: 'Sara Verdi', phone: '3331112222' },
+        { position: 2, name: 'Luca Neri' },
+      ],
+    });
+  });
+
+  it('a hike without party information has no waypoints and no participants', async () => {
+    const solo = hike({ departure_time: '2026-12-01 05:00', expected_return: '2026-12-01 06:00' });
+    expect((await emergency(solo)).body).toMatchObject({ waypoints: [], participants: [] });
+  });
+
+  it('only the warden can see the emergency details', async () => {
+    expect((await emergency(overdue, await loginAs(ctx, 'elena@hut.it'))).status).toBe(403);
+    expect((await emergency(overdue, await loginAs(ctx, 'marco@mail.it'))).status).toBe(403);
+    expect((await emergency(overdue, request(ctx.app))).status).toBe(401);
+  });
+
+  it('rejects an invalid id with 400 and an unknown hike with 404', async () => {
+    expect((await emergency('abc')).status).toBe(400);
+    expect((await emergency(0)).status).toBe(400);
+    expect((await emergency(999)).status).toBe(404);
+  });
+
+  it('refuses a hike that is not yet due back', async () => {
+    const onTime = hike({ departure_time: '2026-12-01 07:30', expected_return: '2026-12-01 12:00' });
+    const res = await emergency(onTime);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('Emergency details are only available for overdue hikes');
+  });
+
+  it('refuses a hike whose hiker has already returned', async () => {
+    ctx.db.prepare("UPDATE hikes SET returned_at = '2026-12-01 07:45' WHERE hID = ?").run(overdue);
+    expect((await emergency(overdue)).status).toBe(409);
+  });
+
+  it('the list of active hikes tells the warden which ones are overdue', async () => {
+    const onTime = hike({ departure_time: '2026-12-01 07:30', expected_return: '2026-12-01 12:00' });
+    const res = await wardenAgent.get('/api/hikes/active');
+    expect(res.status).toBe(200);
+    const flags = Object.fromEntries(res.body.map(h => [h.hID, h.overdue]));
+    expect(flags).toEqual({ [overdue]: true, [onTime]: false });
   });
 });
