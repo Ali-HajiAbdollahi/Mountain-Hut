@@ -4,6 +4,7 @@ import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'slot_capacity_section.dart';
 import 'walk_in_booking_section.dart';
+import 'staff_bookings_section.dart';
 
 /// The Dining area of the staff; active hikes have their own page.
 enum _StaffTab { capacity, booking }
@@ -58,6 +59,7 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
             children: [
               SlotCapacitySection(api: widget.api),
               WalkInBookingSection(api: widget.api),
+              StaffBookingsSection(api: widget.api),
             ],
           ),
         ),
