@@ -1,8 +1,9 @@
 import { isStaff } from '../domain/staffRoles.js';
 import { DateTime } from 'luxon';
-import { ForbiddenError, NotFoundError } from '../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { hikeInput } from '../domain/hikeInput.js';
-import { HUT_ZONE } from '../domain/time.js';
+import { partyPatch } from '../domain/partyInput.js';
+import { HUT_ZONE, slotTime } from '../domain/time.js';
 
 export function createHikeService(hikes) {
   return {
@@ -25,6 +26,19 @@ export function createHikeService(hikes) {
         if (hike.returned_at !== null) return hike;
         const now = DateTime.now().setZone(HUT_ZONE);
         hikes.confirmReturn(hID, user.uID, now.toFormat('yyyy-MM-dd HH:mm'));
+        return hikes.find(hID);
+      });
+    },
+
+    updateParty(hID, body, user) {
+      if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
+      return hikes.atomic(() => {
+        const hike = hikes.find(hID);
+        if (!hike || hike.uID !== user.uID) throw new NotFoundError('Hike not found');
+        if (hike.returned_at !== null || slotTime(hike.departure_time).toMillis() <= Date.now()) {
+          throw new ConflictError('Only future open hikes can be edited');
+        }
+        hikes.updateParty(hID, partyPatch(body, hike));
         return hikes.find(hID);
       });
     },
@@ -68,7 +82,7 @@ export function createHikeService(hikes) {
         const hID = hikes.insert(hike);
         hikes.addWaypoints(hID, input.waypoints);
         return hikes.find(hID);
-      });
+      }, { registration: hike });
     },
   };
 }

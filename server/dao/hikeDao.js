@@ -1,7 +1,13 @@
+import { ConflictError } from '../errors.js';
 import { slotTime } from '../domain/time.js';
 import { transaction } from './transaction.js';
 
 export function createHikeDao(db) {
+  // Local times use the same fixed-width format. Adjacent hikes are allowed.
+  const overlapping = db.prepare(`
+    SELECT 1 FROM hikes WHERE uID = ? AND returned_at IS NULL
+      AND departure_time < ? AND expected_return > ? LIMIT 1
+  `);
   const insertHike = db.prepare(`
     INSERT INTO hikes
       (uID, destination, route, departure_time, expected_return, party_size)
@@ -74,10 +80,25 @@ export function createHikeDao(db) {
     return { participants, party_size: hike?.party_size ?? (participants.length || null) };
   }
 
+  // Validate a new registration under the same write lock as the insert.
+  function atomic(action, { registration } = {}) {
+    return transaction(db, () => {
+      if (registration) {
+        const { uID, departure_time, expected_return } = registration;
+        if (slotTime(departure_time).toMillis() <= Date.now()) {
+          throw new ConflictError('The hike has already started');
+        }
+        if (overlapping.get(uID, expected_return, departure_time)) {
+          throw new ConflictError('You already have an overlapping hike');
+        }
+      }
+      return action();
+    });
+  }
+
   return {
     readParty: party,
-
-    atomic: action => transaction(db, action),
+    atomic,
 
     insert({ uID, destination, route, departure_time, expected_return, party_size }) {
       return Number(insertHike.run(
@@ -127,12 +148,12 @@ export function createHikeDao(db) {
     },
 
     createWithParty(hike, waypoints, participants) {
-      return transaction(db, () => {
+      return atomic(() => {
         const hID = this.insert(hike);
         this.addWaypoints(hID, waypoints);
         this.addParticipants(hID, participants);
         return this.find(hID);
-      });
+      }, { registration: hike });
     },
 
     // Saves the party of hike hID in the order given; a missing phone is stored as NULL. Call it
@@ -140,6 +161,15 @@ export function createHikeDao(db) {
     addParticipants(hID, people) {
       people.forEach((person, index) =>
         insertParticipant.run(hID, index + 1, person.name, person.phone ?? null));
+    },
+
+    // Called inside atomic() after checking ownership and departure.
+    updateParty(hID, { party_size, participants }) {
+      db.prepare('UPDATE hikes SET party_size = ? WHERE hID = ?').run(party_size, hID);
+      if (participants !== undefined) {
+        db.prepare('DELETE FROM hike_participants WHERE hID = ?').run(hID);
+        this.addParticipants(hID, participants);
+      }
     },
 
     listOwnedOpen(uID) {

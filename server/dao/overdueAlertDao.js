@@ -1,3 +1,4 @@
+import { createHikeResolutionDao } from './hikeResolutionDao.js';
 import { ValidationError } from '../errors.js';
 import { slotTime } from '../domain/time.js';
 import { transaction } from './transaction.js';
@@ -5,6 +6,7 @@ import { transaction } from './transaction.js';
 const ALERT_PAGE_SIZE = 50;
 
 export function createOverdueAlertDao(db) {
+  const resolutions = createHikeResolutionDao(db);
   const find = db.prepare('SELECT expected_return, returned_at FROM hikes WHERE hID = ?');
   const insert = db.prepare(`INSERT INTO overdue_alerts (hID, threshold_hours, created_at)
     SELECT hID, ?, ? FROM hikes WHERE hID = ? AND returned_at IS NULL
@@ -82,11 +84,14 @@ export function createOverdueAlertDao(db) {
   }
 
   return {
+    resolutions,
+
     claimNextEmail({ now, expiredBefore, maxAttempts }) {
       return transaction(db, () => {
         cancelClosedDeliveries.run(expiredBefore);
         expireExhaustedDeliveries.run(expiredBefore, maxAttempts);
-        return claimEmail.get(now, maxAttempts, now, expiredBefore) ?? null;
+        return resolutions.claim(now, expiredBefore, maxAttempts)
+          ?? claimEmail.get(now, maxAttempts, now, expiredBefore) ?? null;
       });
     },
 
@@ -95,6 +100,9 @@ export function createOverdueAlertDao(db) {
     },
 
     finishEmail(claim, { state, nextAttemptAt = null, sentAt = null, error = null }) {
+      if (claim.resolution_id !== undefined) {
+        return resolutions.finish(claim, state, nextAttemptAt, sentAt, error);
+      }
       return finishEmail.run(
         state, nextAttemptAt, sentAt, error, claim.alert_id, claim.attempts, claim.claimed_at,
       ).changes > 0;

@@ -1,3 +1,4 @@
+import { hikerReturned } from '../mail/hikerReturned.js';
 import { overdueHikeAlert } from '../mail/overdueHikeAlert.js';
 
 const THRESHOLD_HOURS = [2, 3, 4, 5, 6];
@@ -36,7 +37,8 @@ export async function deliverDueAlertEmails(
     });
     if (!claim) return;
 
-    const hike = alertDao.getOpenHikeForEmail(claim);
+    const isReturn = claim.resolution_id !== undefined;
+    const hike = isReturn ? alertDao.resolutions.read(claim) : alertDao.getOpenHikeForEmail(claim);
     if (!hike) {
       alertDao.finishEmail(claim, { state: 'cancelled' });
       continue;
@@ -45,10 +47,12 @@ export async function deliverDueAlertEmails(
     let notification;
     let error;
     try {
-      const message = overdueHikeAlert(hike, claim.threshold_hours, hikeDao.readParty(hike.hID));
+      const message = isReturn
+        ? hikerReturned(hike)
+        : overdueHikeAlert(hike, claim.threshold_hours, hikeDao.readParty(hike.hID));
       notification = await mail.send(config.recipient, message);
     } catch {
-      error = 'Unable to prepare or send overdue email';
+      error = 'Unable to prepare or send hike notification';
     }
 
     if (notification?.status === 'accepted') {
