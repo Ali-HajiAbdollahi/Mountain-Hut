@@ -1,4 +1,4 @@
-import { slotTime } from '../domain/time.js';
+import { isPastExpectedReturn } from '../domain/hikeStatus.js';
 import { transaction } from './transaction.js';
 
 export function createHikeDao(db) {
@@ -158,7 +158,7 @@ export function createHikeDao(db) {
 
     listOverdue(nowMs = Date.now()) {
       return unreturnedHikes.all().filter(hike =>
-        slotTime(hike.expected_return).toMillis() < nowMs,
+        isPastExpectedReturn(hike.expected_return, nowMs),
       );
     },
 

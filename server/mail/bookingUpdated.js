@@ -1,22 +1,30 @@
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,c=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Email sent after a successful change of a booking (MH-06): unlike the MH-03 confirmation,
-// it says that an existing reservation was updated and lists the new details.
-export function bookingUpdated(b) {
-  const tables=b.tables.length
-    ? b.tables.map(t=>`Table ${t.table_no} (${t.seats} ${t.seats === 1 ? 'seat' : 'seats'})`).join(', ')
+export function formatTables(tables) {
+  return tables.length
+    ? tables.map(t=>`Table ${t.table_no} (${t.seats} ${t.seats === 1 ? 'seat' : 'seats'})`).join(', ')
     : 'Not assigned';
-  const requirements=b.requirements.length ? b.requirements.map(r=>
-    `${r.allergy ? 'ALLERGY — ' : ''}${r.n_people == null ? 'People: not specified' : `People: ${r.n_people}`}: ${r.description}`)
+}
+
+export function formatRequirement(r) {
+  const people = r.n_people == null ? 'People: not specified' : `People: ${r.n_people}`;
+  return `${r.allergy ? 'ALLERGY — ' : ''}${people}: ${r.description}`;
+}
+
+// Hiker updates (MH-06) show the saved details. Staff updates also explain the changes.
+export function bookingUpdated(b, changes = []) {
+  const requirements=b.requirements.length ? b.requirements.map(formatRequirement)
     : ['No requirements specified'];
   const lines=[
-    'Your reservation has been successfully updated. Here are your new booking details:',
+    ...(changes.length
+      ? ['The hut staff updated your reservation.', ...changes, 'Your current booking details:']
+      : ['Your reservation has been successfully updated. Here are your new booking details:']),
     `Reference: ${b.reference}`,
     `Date: ${b.start_time.slice(0,10)}`,
     `Time slot: ${b.start_time.slice(11,16)} - ${b.end_time.slice(11,16)} (Europe/Rome)`,
     `Party size: ${b.n_people}`,
-    `Assigned tables: ${tables}`,
+    `Assigned tables: ${formatTables(b.tables)}`,
     'Party requirements:',...requirements,
   ];
   return {
