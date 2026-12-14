@@ -58,7 +58,7 @@ export function createHikeService(hikes) {
         throw new ConflictError('Emergency details are only available for overdue hikes');
       }
 
-      const { hiker, emergency_contact: contact } = hike;
+      const { hiker } = hike;
       return {
         hID: hike.hID,
         destination: hike.destination,
@@ -67,7 +67,6 @@ export function createHikeService(hikes) {
         expected_return: hike.expected_return,
         overdue: true,
         hiker: { uID: hiker.uID, name: hiker.name, email: hiker.email, phone: hiker.phone ?? null },
-        emergency_contact: contact ? { name: contact.name, phone: contact.phone ?? null } : null,
         waypoints: hike.waypoints,
         party_size: hike.party_size,
         participants: hike.participants,

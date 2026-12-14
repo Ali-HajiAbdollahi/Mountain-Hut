@@ -125,7 +125,7 @@ The server rechecks the hike on every request. Show the action only to a warden
 when `overdue` is true. On `409`, close the details and refresh the active list.
 
 `GET /api/hikes/17/emergency` returns `200 OK` with a single JSON object and
-`Cache-Control: no-store`. The example shows a missing emergency contact and a partial party list.
+`Cache-Control: no-store`. The example shows a party of four with two named participants.
 
 ```json
 {
@@ -141,7 +141,6 @@ when `overdue` is true. On `409`, close the details and refresh the active list.
     "email": "alex@example.org",
     "phone": null
   },
-  "emergency_contact": null,
   "waypoints": [{ "position": 1, "name": "Old Bridge" }],
   "party_size": 4,
   "participants": [
@@ -151,10 +150,7 @@ when `overdue` is true. On `409`, close the details and refresh the active list.
 }
 ```
 
-- `hiker` identifies the person who registered the hike. Their phone can be `null`.
-- `emergency_contact` is a separate optional object with `name` and `phone`.
-  The current database has no separate emergency contact, so this field currently
-  returns `null`. Display “No emergency contact provided” and do not infer one from the party.
+- `hiker` contains the registered hiker's ID, name, email and phone. The phone can be `null`.
 - `party_size` can be `null` or exceed the number of named participants.
   A participant without a phone omits the `phone` field. Both ordered arrays can be empty.
 
