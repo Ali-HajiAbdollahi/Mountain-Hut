@@ -97,6 +97,7 @@ describe('GET /api/hikes/active', () => {
         destination: 'Shared Peak',
         route: 'East ridge',
         expected_return: '2026-12-01 10:00',
+        overdue: false,
         waypoints: [
           { position: 1, name: 'Old Bridge' },
           { position: 2, name: 'Vizo Mozzo' },
@@ -108,6 +109,7 @@ describe('GET /api/hikes/active', () => {
         destination: 'Shared Peak',
         route: 'Via the lake',
         expected_return: '2026-12-01 10:00',
+        overdue: false,
         waypoints: [{ position: 1, name: 'Chiaretto Lake' }],
       }),
     ]));
@@ -116,6 +118,7 @@ describe('GET /api/hikes/active', () => {
     const afterExpectedReturn = await employee.get('/api/hikes/active');
     expect(afterExpectedReturn.status).toBe(200);
     expect(afterExpectedReturn.body).toHaveLength(2);
+    expect(afterExpectedReturn.body.map(h => h.overdue)).toEqual([true, true]);
 
     ctx.db.prepare('UPDATE hikes SET returned_at = ? WHERE hID = ?')
       .run('2026-12-01 10:05', atDepartureID);
@@ -183,6 +186,6 @@ describe('GET /api/hikes/active', () => {
 
     const [hike] = (await employee.get('/api/hikes/active')).body;
     expect(Object.keys(hike).sort())
-      .toEqual(['destination', 'expected_return', 'hID', 'hiker_name', 'route', 'waypoints']);
+      .toEqual(['destination', 'expected_return', 'hID', 'hiker_name', 'overdue', 'route', 'waypoints']);
   });
 });

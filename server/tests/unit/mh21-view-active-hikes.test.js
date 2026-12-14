@@ -40,16 +40,22 @@ describe('hikeService.listActive', () => {
     expect(dao.listActive).toHaveBeenCalledWith('2027-01-01 00:30');
   });
 
-  it('returns the hikes found by the DAO unchanged', () => {
-    const rows = [{
-      hID: 3,
+  it('returns the hikes found by the DAO, each marked as overdue or not', () => {
+    at('2026-12-01T15:00:00Z');
+    const hike = (hID, expected_return) => ({
+      hID,
       hiker_name: 'Marco Bianchi',
       destination: 'Chiaretto Lake',
       route: 'East ridge',
-      expected_return: '2026-12-01 17:00',
+      expected_return,
       waypoints: [{ position: 1, name: 'Vizo Mozzo' }],
-    }];
-    expect(createHikeService(fakeDao(rows)).listActive(elena)).toEqual(rows);
+    });
+    const rows = [hike(3, '2026-12-01 15:59'), hike(4, '2026-12-01 16:00'), hike(5, '2026-12-01 17:00')];
+    expect(createHikeService(fakeDao(rows)).listActive(elena)).toEqual([
+      { ...rows[0], overdue: true },
+      { ...rows[1], overdue: false },
+      { ...rows[2], overdue: false },
+    ]);
   });
 
   it('returns an empty list when nobody is out', () => {
