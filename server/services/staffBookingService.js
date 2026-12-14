@@ -1,3 +1,5 @@
+import { updateStaffReservation } from './staffReservationChange.js';
+import { isStaff } from '../domain/staffRoles.js';
 import { randomBytes } from 'node:crypto';
 import {
   ConflictError,
@@ -6,45 +8,9 @@ import {
   ValidationError,
 } from '../errors.js';
 import { onlyKeys, positiveInt } from '../domain/validation.js';
-import { slotTime } from '../domain/time.js';
+import { dateOnly } from '../domain/time.js';
+import { requireSlotNotStarted, requirementsInput } from '../domain/staffBookingInput.js';
 import { allocateTables } from '../domain/allocateTables.js';
-
-function requireSlotNotStarted(startTime, now = Date.now()) {
-  if (slotTime(startTime).toMillis() <= now) {
-    throw new ConflictError('The slot has already started');
-  }
-}
-
-function requirementsInput(rows, partySize) {
-  if (!Array.isArray(rows)) {
-    throw new ValidationError('requirements must be an array');
-  }
-
-  return rows.map(row => {
-    onlyKeys(row, ['n_people', 'description', 'allergy']);
-
-    if (typeof row.description !== 'string' || !row.description.trim()) {
-      throw new ValidationError('Requirement description is required');
-    }
-
-    if (typeof row.allergy !== 'boolean') {
-      throw new ValidationError('allergy must be boolean');
-    }
-
-    if (
-      row.n_people != null &&
-      positiveInt(row.n_people, 'requirement n_people') > partySize
-    ) {
-      throw new ValidationError('Requirement exceeds party size');
-    }
-
-    return {
-      n_people: row.n_people ?? null,
-      description: row.description.trim(),
-      allergy: row.allergy,
-    };
-  });
-}
 
 function hikerInput(value) {
   onlyKeys(value, ['mode', 'uID', 'name', 'email', 'phone']);
@@ -99,8 +65,46 @@ function hikerInput(value) {
 
 export function createStaffBookingService(users, bookings, slots, auth) {
   return {
+    updateForStaff(id, body, user) {
+      return updateStaffReservation(bookings, slots, id, body, user);
+    },
+
+    cancelAsWarden(id, body, user) {
+      if (user?.role !== 'warden') throw new ForbiddenError('Warden required');
+      onlyKeys(body, ['reason']);
+      if (body.reason != null &&
+          (typeof body.reason !== 'string' || !body.reason.trim())) {
+        throw new ValidationError('Invalid cancellation reason');
+      }
+      const reason = body.reason?.trim() ?? null;
+      return bookings.atomic(() => {
+        const original = bookings.find(id);
+        if (!original) throw new NotFoundError('Booking not found');
+        if (!bookings.cancel(id, user.uID, reason)) {
+          throw new ConflictError('Booking already cancelled');
+        }
+        return { original, saved: bookings.find(id) };
+      });
+    },
+
+    recipient(booking) {
+      if (booking.uID == null) return null;
+      return users.findById(booking.uID)?.email ?? null;
+    },
+
+    listForStaff(query, user) {
+      if (!isStaff(user)) throw new ForbiddenError('Staff account required');
+      onlyKeys(query, ['date', 'status']);
+      const { date, status } = query;
+      if (date !== undefined) dateOnly(date);
+      if (status !== undefined && !['active', 'cancelled'].includes(status)) {
+        throw new ValidationError('Invalid booking status');
+      }
+      return bookings.listForStaff({ date, status });
+    },
+
     searchHikers(query, employee) {
-      if (employee.role !== 'employee') {
+      if (!isStaff(employee)) {
         throw new ForbiddenError('Employee account required');
       }
 
@@ -112,7 +116,7 @@ export function createStaffBookingService(users, bookings, slots, auth) {
     },
 
     create(body, employee) {
-      if (employee.role !== 'employee') {
+      if (!isStaff(employee)) {
         throw new ForbiddenError('Employee account required');
       }
 

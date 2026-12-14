@@ -1,3 +1,4 @@
+import { isStaff } from '../domain/staffRoles.js';
 import { DateTime } from 'luxon';
 import { ForbiddenError, NotFoundError } from '../errors.js';
 import { hikeInput } from '../domain/hikeInput.js';
@@ -7,7 +8,7 @@ export function createHikeService(hikes) {
   return {
     details(hID, user) {
       const hike = hikes.find(hID);
-      if (!hike || (user?.role !== 'employee' &&
+      if (!hike || (!isStaff(user) &&
           !(user?.role === 'hiker' && hike.uID === user.uID))) {
         throw new NotFoundError('Hike not found');
       }
@@ -34,7 +35,7 @@ export function createHikeService(hikes) {
     },
 
     listActive(user) {
-      if (user?.role !== 'employee') {
+      if (!isStaff(user)) {
         throw new ForbiddenError('Employee account required');
       }
 

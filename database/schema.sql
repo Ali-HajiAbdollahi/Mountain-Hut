@@ -2,14 +2,14 @@
 -- Remember: PRAGMA foreign_keys = ON must be run on EVERY connection.
 PRAGMA foreign_keys = ON;
  
--- Registered users only (hikers with an account, and employees).
+-- Registered users only (hikers with an account, employees and wardens).
 -- Temporary hikers (MH-07) are NOT stored here: they live only in bookings.
 CREATE TABLE users (
   uID       INTEGER PRIMARY KEY,
   name      TEXT    NOT NULL,
   email     TEXT    NOT NULL UNIQUE COLLATE NOCASE,
   phone     TEXT,
-  role      TEXT    NOT NULL CHECK (role IN ('hiker', 'employee')),
+  role      TEXT    NOT NULL DEFAULT 'hiker' CHECK (role IN ('hiker', 'employee', 'warden')),
   password  TEXT,                      -- hash; NULL = profile created by an employee (MH-07), login not yet enabled
   salt      TEXT,
   -- 1 = account created by an employee with a random password: it must be changed at the next login (MH-07)
