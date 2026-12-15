@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pathId, onlyKeys } from '../domain/validation.js';
 import { NotFoundError } from '../errors.js';
-import { requireRole, requireLogin } from '../middleware/auth.js';
+import { requireRole, requireLogin, requireWarden } from '../middleware/auth.js';
 
 export function createHikeRouter(service, alertDao) {
   const router = Router();
@@ -38,6 +38,11 @@ export function createHikeRouter(service, alertDao) {
   router.post('/:id/complete', requireRole('hiker'), (req, res) => {
     onlyKeys(req.body ?? {}, []);
     res.json({ hike: service.complete(pathId(req.params.id), req.user) });
+  });
+
+  router.get('/:id/emergency', requireWarden, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(service.emergencyDetails(pathId(req.params.id), req.user));
   });
 
   router.get('/:id', requireLogin, (req, res) => {

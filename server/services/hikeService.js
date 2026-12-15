@@ -1,7 +1,8 @@
 import { isStaff } from '../domain/staffRoles.js';
 import { DateTime } from 'luxon';
-import { ForbiddenError, NotFoundError } from '../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { hikeInput } from '../domain/hikeInput.js';
+import { isPastExpectedReturn } from '../domain/hikeStatus.js';
 import { HUT_ZONE } from '../domain/time.js';
 
 export function createHikeService(hikes) {
@@ -39,11 +40,37 @@ export function createHikeService(hikes) {
         throw new ForbiddenError('Employee account required');
       }
 
-      const now = DateTime.now()
-        .setZone(HUT_ZONE)
-        .toFormat('yyyy-MM-dd HH:mm');
+      const now = DateTime.now().setZone(HUT_ZONE);
+      const active = hikes.listActive(now.toFormat('yyyy-MM-dd HH:mm'));
+      return active.map(hike => ({
+        ...hike,
+        overdue: isPastExpectedReturn(hike.expected_return, now.toMillis()),
+      }));
+    },
 
-      return hikes.listActive(now);
+    emergencyDetails(hID, user) {
+      if (user?.role !== 'warden') throw new ForbiddenError('Warden required');
+
+      // The hiker may have returned since the warden opened the active list.
+      const hike = hikes.emergencyDetails(hID);
+      if (!hike) throw new NotFoundError('Hike not found');
+      if (hike.returned_at !== null || !isPastExpectedReturn(hike.expected_return)) {
+        throw new ConflictError('Emergency details are only available for overdue hikes');
+      }
+
+      const { hiker } = hike;
+      return {
+        hID: hike.hID,
+        destination: hike.destination,
+        route: hike.route,
+        departure_time: hike.departure_time,
+        expected_return: hike.expected_return,
+        overdue: true,
+        hiker: { uID: hiker.uID, name: hiker.name, email: hiker.email, phone: hiker.phone ?? null },
+        waypoints: hike.waypoints,
+        party_size: hike.party_size,
+        participants: hike.participants,
+      };
     },
 
     create(body, user) {
