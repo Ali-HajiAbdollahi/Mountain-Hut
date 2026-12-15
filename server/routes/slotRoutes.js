@@ -15,6 +15,10 @@ export function createSlotRouter(service) {
     const slot=service.create(req.body);
     res.location(`/api/timeslots/${slot.tsID}`).status(201).json(slot);
   });
+  router.delete('/:id/menu', requireRole('employee'), (req, res) => {
+    service.deleteMenu(pathId(req.params.id));
+    res.status(204).end();
+  });
   router.put('/:id/menu', requireRole('employee'), (req, res) => {
     res.json(service.publishMenu(pathId(req.params.id), req.body));
   });

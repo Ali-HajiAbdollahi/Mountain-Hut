@@ -1,3 +1,4 @@
+import { slotTime } from '../domain/time.js';
 import { ConflictError } from '../errors.js';
 import { transaction } from './transaction.js';
 
@@ -25,6 +26,17 @@ export function createSlotDao(db) {
     WHERE s.start_time >= ? AND s.start_time < ?
     ORDER BY s.start_time, s.tsID
   `);
+  function changeFutureMenu(id, action) {
+    return transaction(db, () => {
+      const row = slot.get(id);
+      if (!row) return null;
+      if (slotTime(row.start_time).toMillis() <= Date.now()) {
+        throw new ConflictError('The meal slot has already started');
+      }
+      return action();
+    });
+  }
+
   const dao = {
     occupancyInRange: (from, to) => occupancy.all(from, to),
     atomic: action => transaction(db, action),
@@ -57,13 +69,19 @@ export function createSlotDao(db) {
         ORDER BY start_time DESC, tsID DESC LIMIT 20
       `).all(before);
     },
+    deleteSlotMenu(tsID) {
+      return changeFutureMenu(tsID, () => {
+        db.prepare('DELETE FROM slot_menus WHERE tsID = ?').run(tsID);
+        return true;
+      });
+    },
     saveSlotMenu(tsID, menu) {
-      return db.prepare(`
+      return changeFutureMenu(tsID, () => db.prepare(`
         INSERT INTO slot_menus (tsID, menu)
         SELECT tsID, ? FROM timeslots WHERE tsID = ?
         ON CONFLICT(tsID) DO UPDATE SET menu = excluded.menu
         RETURNING tsID, menu
-      `).get(menu, tsID) ?? null;
+      `).get(menu, tsID) ?? null);
     },
     insert(a,b) { return Number(insert.run(a,b).lastInsertRowid); },
     insertTables(id, rows) {
@@ -82,6 +100,15 @@ export function createSlotDao(db) {
     // CASCADE, so the cancelled bookings of the week are deleted first (their requirements
     // go with them); they no longer hold any table.
     deleteWeek(from, to) {
+      // Weekly replacement must not erase a menu whose service has started.
+      const first = db.prepare(`
+        SELECT MIN(s.start_time) AS start_time FROM timeslots s
+        JOIN slot_menus m ON m.tsID = s.tsID
+        WHERE s.start_time >= ? AND s.start_time < ?
+      `).get(from, to);
+      if (first.start_time && slotTime(first.start_time).toMillis() <= Date.now()) {
+        throw new ConflictError('Cannot replace a week with a started menu');
+      }
       db.prepare(`
         DELETE FROM bookings WHERE cancelled_at IS NOT NULL AND tsID IN
           (SELECT tsID FROM timeslots WHERE start_time >= ? AND start_time < ?)

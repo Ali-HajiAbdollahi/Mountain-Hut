@@ -20,6 +20,21 @@ export function createHikeRouter(service, alertDao) {
   });
 
   if (alertDao) {
+    router.get('/resolutions', requireRole('employee'), (req, res) => {
+      onlyKeys(req.query, ['after']);
+      const { after } = req.query;
+      const cursor = after === undefined || after === '0' ? 0 : pathId(after);
+      res.json(alertDao.resolutions.list(req.user.uID, cursor));
+    });
+
+    router.post('/resolutions/:id/ack', requireRole('employee'), (req, res) => {
+      onlyKeys(req.body ?? {}, []);
+      if (!alertDao.resolutions.acknowledge(pathId(req.params.id), req.user.uID)) {
+        throw new NotFoundError('Return notice not found');
+      }
+      res.status(204).end();
+    });
+
     router.get('/alerts', requireRole('employee'), (req, res) => {
       const { after } = req.query;
       const cursor = after === undefined || after === '0' ? 0 : pathId(after);
@@ -34,6 +49,11 @@ export function createHikeRouter(service, alertDao) {
       res.status(204).end();
     });
   }
+
+  router.patch('/:id/party', requireRole('hiker'), (req, res) => {
+    const hike = service.updateParty(pathId(req.params.id), req.body, req.user);
+    res.json({ hike });
+  });
 
   router.post('/:id/complete', requireRole('hiker'), (req, res) => {
     onlyKeys(req.body ?? {}, []);

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { addEmployee, addHiker, createTestContext, freezeTime, loginAs } from '../helpers/app.js';
+import { addEmployee, addHiker, createTestContext, freezeTime, loginAs, NOW } from '../helpers/app.js';
 import { openDb } from '../../db.js';
 import { createHikeDao } from '../../dao/hikeDao.js';
 
@@ -16,10 +16,13 @@ const HIKE = {
   expected_return: '2026-12-01 12:00',
 };
 
+const BEFORE_DEPARTURE = new Date('2026-11-30T12:00:00Z');
+
 let db;
 let dao;
 
 beforeEach(() => {
+  freezeTime(BEFORE_DEPARTURE);
   db = openDb(':memory:');
   db.exec(schema);
   db.exec(seed);
@@ -27,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   db?.close();
 });
 
@@ -114,10 +118,15 @@ describe('MH-260 a single table for the party of a hike', () => {
 describe('GET /api/hikes/:id/emergency', () => {
   let ctx, marco, wardenAgent, overdue;
 
-  const hike = (times, waypoints = [], participants = [], party_size) => ctx.hikeDao.createWithParty(
-    { uID: marco.uID, destination: 'Chiaretto Lake', route: 'via the east ridge', ...times, party_size },
-    waypoints, participants,
-  ).hID;
+  const hike = (times, waypoints = [], participants = [], party_size) => {
+    vi.setSystemTime(BEFORE_DEPARTURE);
+    const { hID } = ctx.hikeDao.createWithParty(
+      { uID: marco.uID, destination: 'Chiaretto Lake', route: 'via the east ridge', ...times, party_size },
+      waypoints, participants,
+    );
+    vi.setSystemTime(NOW);
+    return hID;
+  };
   const emergency = (id, agent = wardenAgent) => agent.get(`/api/hikes/${id}/emergency`);
 
   beforeEach(async () => {
@@ -134,10 +143,6 @@ describe('GET /api/hikes/:id/emergency', () => {
       [{ name: 'Sara Verdi', phone: '3331112222' }, { name: 'Luca Neri' }],
       3,
     );
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it('the warden gets the route, the times, the hiker\'s contacts and the party of an overdue hike', async () => {
@@ -162,7 +167,7 @@ describe('GET /api/hikes/:id/emergency', () => {
   });
 
   it('a hike without party information has no waypoints and no participants', async () => {
-    const solo = hike({ departure_time: '2026-12-01 05:00', expected_return: '2026-12-01 06:00' });
+    const solo = hike({ departure_time: '2026-12-01 03:00', expected_return: '2026-12-01 05:00' });
     expect((await emergency(solo)).body).toMatchObject({ waypoints: [], participants: [] });
   });
 
