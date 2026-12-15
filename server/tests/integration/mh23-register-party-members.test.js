@@ -210,3 +210,73 @@ describe('Reading the party of a hike', () => {
     expect(res.body.hike).toMatchObject({ participants: [], party_size: null });
   });
 });
+
+describe('PATCH /api/hikes/:id/party', () => {
+  let hID;
+  const edit = (body, agent = marco, id = hID) => agent.patch(`/api/hikes/${id}/party`).send(body);
+  const savedHike = async () => (await marco.get(`/api/hikes/${hID}`)).body.hike;
+
+  beforeEach(async () => {
+    hID = (await register(marco, { party_size: 3, participants: people('Marco', 'Sara') })).body.hike.hID;
+  });
+
+  it('replaces the whole list and the size', async () => {
+    const res = await edit({ party_size: 4, participants: [
+      { name: 'Anna', surname: 'Rossi', phone: '3330000000' }, { name: 'Luca' },
+    ] });
+    expect(res.status).toBe(200);
+    expect(res.body.hike).toMatchObject({ hID, party_size: 4, participants: [
+      { position: 1, name: 'Anna Rossi', phone: '3330000000' }, { position: 2, name: 'Luca' },
+    ] });
+    expect(await savedHike()).toEqual(res.body.hike);
+  });
+
+  it('keeps the fields that are not sent', async () => {
+    expect((await edit({ party_size: 5 })).body.hike).toMatchObject({
+      party_size: 5, participants: [{ name: 'Marco' }, { name: 'Sara' }] });
+    expect((await edit({ participants: people('Luca') })).body.hike).toMatchObject({
+      party_size: 5, participants: [{ name: 'Luca' }] });
+  });
+
+  it('an empty list removes the names and keeps the size', async () => {
+    expect((await edit({ participants: [] })).body.hike).toMatchObject({ party_size: 3, participants: [] });
+  });
+
+  it('adds the party to a hike registered without it', async () => {
+    const other = (await register(marco, eveningHike)).body.hike.hID;
+    const res = await edit({ participants: people('Marco', 'Sara') }, marco, other);
+    expect(res.body.hike.party_size).toBe(2);
+  });
+
+  it.each([
+    ['an empty change', {}],
+    ['an unknown field', { destination: 'Vizo Mozzo' }],
+    ['more names than the size', { participants: people('A', 'B', 'C', 'D') }],
+    ['a size below the names already stored', { party_size: 1 }],
+  ])('rejects %s with 400 and changes nothing', async (_, body) => {
+    const before = await savedHike();
+    expect((await edit(body)).status).toBe(400);
+    expect(await savedHike()).toEqual(before);
+  });
+
+  it('only the hiker who registered the hike can edit its party', async () => {
+    expect((await edit({ party_size: 4 }, sara)).status).toBe(404);
+    expect((await edit({ party_size: 4 }, staff)).status).toBe(403);
+    expect((await edit({ party_size: 4 }, request(ctx.app))).status).toBe(401);
+    expect((await edit({ party_size: 4 }, marco, 999)).status).toBe(404);
+    expect((await edit({ party_size: 4 }, marco, 'abc')).status).toBe(400);
+  });
+
+  it('the party cannot be edited from the time of departure', async () => {
+    vi.setSystemTime(new Date('2026-12-01T07:59:00Z')); // 08:59 Europe/Rome
+    expect((await edit({ party_size: 4 })).status).toBe(200);
+    vi.setSystemTime(new Date('2026-12-01T08:00:00Z')); // 09:00 Europe/Rome
+    expect((await edit({ party_size: 5 })).status).toBe(409);
+    expect((await savedHike()).party_size).toBe(4);
+  });
+
+  it('the party of a cancelled hike cannot be edited', async () => {
+    await marco.post(`/api/hikes/${hID}/complete`).send({});
+    expect((await edit({ party_size: 4 })).status).toBe(409);
+  });
+});

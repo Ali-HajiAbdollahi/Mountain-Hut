@@ -285,3 +285,117 @@ describe('MH-24 emails to the warden', () => {
     expect(emailState(alertId).email_state).toBe('pending');
   });
 });
+
+describe('MH-24 safe return after an alert', () => {
+  const config = { emailEnabled: true, recipient: 'warden@hut.it', claimLeaseMs: 60_000 };
+  const resolutions = (agent = staff, query = {}) => agent.get('/api/hikes/resolutions').query(query);
+  const acknowledge = (id, agent = staff, body = {}) =>
+    agent.post(`/api/hikes/resolutions/${id}/ack`).send(body);
+  const complete = id => marco.post(`/api/hikes/${id}/complete`).send({});
+  const deliver = (nowMs = NOW) => deliverDueAlertEmails(
+    { alertDao: ctx.alertDao, hikeDao: ctx.hikeDao, mail: ctx.mail, config }, { clock: () => nowMs });
+  const returnEmails = () => ctx.mail.sent.filter(m => m.subject.includes('Hiker returned'));
+  let hID;
+
+  beforeEach(() => {
+    hID = addHike({ expected_return: '2026-12-01 06:00' });
+    generateDueAlerts(ctx.alertDao, NOW);
+  });
+
+  it('tells the staff that the hiker is back and closes the alert', async () => {
+    expect((await resolutions()).body).toEqual({ resolutions: [], nextCursor: 0, hasMore: false });
+    await complete(hID);
+    const { body } = await resolutions();
+    expect(body).toEqual({
+      resolutions: [{
+        resolution_id: expect.any(Number), type: 'hiker_returned', hID,
+        hiker_name: 'Marco Bianchi', destination: 'Lake', returned_at: '2026-12-01 08:00',
+      }],
+      nextCursor: body.resolutions[0].resolution_id,
+      hasMore: false,
+    });
+    expect((await alerts(staff)).body.alerts).toEqual([]);
+    expect((await staff.get('/api/hikes/active')).body).toEqual([]);
+  });
+
+  it('creates a single notice even if the return is confirmed twice', async () => {
+    await complete(hID);
+    await complete(hID);
+    expect((await resolutions()).body.resolutions).toHaveLength(1);
+  });
+
+  it('creates no notice for a hike that had no alert', async () => {
+    await complete(addHike({ expected_return: '2026-12-01 07:30' }));
+    expect((await resolutions()).body.resolutions).toEqual([]);
+  });
+
+  it('an acknowledged notice is hidden only from that employee', async () => {
+    addEmployee(ctx, { name: 'Walter Rossi', email: 'walter@hut.it' });
+    const walter = await loginAs(ctx, 'walter@hut.it');
+    await complete(hID);
+    const id = (await resolutions()).body.nextCursor;
+    expect((await acknowledge(id)).status).toBe(204);
+    expect((await acknowledge(id)).status).toBe(204);
+    expect((await resolutions()).body.resolutions).toEqual([]);
+    expect((await resolutions(walter)).body.resolutions).toHaveLength(1);
+  });
+
+  it('returns only the notices after the cursor and splits more than 50 into pages', async () => {
+    await complete(hID);
+    for (let i = 0; i < 50; i++) await complete(createOverdue());
+    const first = (await resolutions(staff, { after: 0 })).body;
+    expect(first.resolutions).toHaveLength(50);
+    expect(first.hasMore).toBe(true);
+    const second = (await resolutions(staff, { after: first.nextCursor })).body;
+    expect(second.resolutions).toHaveLength(1);
+    expect(second.hasMore).toBe(false);
+  });
+
+  function createOverdue() {
+    const id = addHike({ expected_return: '2026-12-01 06:00' });
+    generateDueAlerts(ctx.alertDao, NOW);
+    return id;
+  }
+
+  it('rejects malformed requests with 400 and unknown notices with 404', async () => {
+    expect((await resolutions(staff, { after: 'abc' })).status).toBe(400);
+    expect((await resolutions(staff, { page: 2 })).status).toBe(400);
+    expect((await acknowledge('abc')).status).toBe(400);
+    expect((await acknowledge(1, staff, { seen: true })).status).toBe(400);
+    expect((await acknowledge(999)).status).toBe(404);
+  });
+
+  it('is reserved to the staff', async () => {
+    expect((await resolutions(marco)).status).toBe(403);
+    expect((await resolutions(request(ctx.app))).status).toBe(401);
+    expect((await acknowledge(1, marco)).status).toBe(403);
+  });
+
+  it('sends one "hiker returned" email to the warden who had been alerted', async () => {
+    await deliver();
+    await complete(hID);
+    await deliver();
+    await deliver(NOW + 60_000);
+    expect(returnEmails()).toEqual([expect.objectContaining({
+      to: 'warden@hut.it', subject: `Mountain Hut: Hiker returned (hike #${hID})` })]);
+  });
+
+  it('sends no return email when the overdue email had not been sent', async () => {
+    await complete(hID);
+    await deliver();
+    expect(ctx.mail.sent).toEqual([]);
+  });
+
+  it('retries a failed return email one minute later', async () => {
+    await deliver();
+    await complete(hID);
+    const { send } = ctx.mail;
+    ctx.mail.send = async () => ({ status: 'failed' });
+    await deliver();
+    ctx.mail.send = send;
+    await deliver(NOW + 30_000);
+    expect(returnEmails()).toEqual([]);
+    await deliver(NOW + 60_000);
+    expect(returnEmails()).toHaveLength(1);
+  });
+});

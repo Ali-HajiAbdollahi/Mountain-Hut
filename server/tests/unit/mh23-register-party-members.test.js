@@ -190,3 +190,19 @@ describe('hikeService.details (reading the party)', () => {
     expect(() => service.details(99, { uID: 1, role: 'employee' })).toThrow(NotFoundError);
   });
 });
+
+describe('partyInput with surnames', () => {
+  it('joins name and surname into the full name', () => {
+    expect(partyInput([{ name: ' Anna ', surname: ' Rossi ', phone: '123' }]))
+      .toEqual([{ name: 'Anna Rossi', phone: '123' }]);
+  });
+
+  it.each([['blank', '  '], ['not a string', 42]])('rejects a surname that is %s', (_, surname) => {
+    expect(() => partyInput([{ name: 'Anna', surname }])).toThrow('Participant surname must be a non-empty string');
+  });
+
+  it('rejects a full name longer than 200 characters', () => {
+    expect(() => partyInput([{ name: 'a'.repeat(150), surname: 'b'.repeat(50) }]))
+      .toThrow('Full name exceeds 200 characters');
+  });
+});

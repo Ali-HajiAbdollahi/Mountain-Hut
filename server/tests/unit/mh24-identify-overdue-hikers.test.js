@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { generateDueAlerts, deliverDueAlertEmails } from '../../services/overdueAlertService.js';
 import { readOverdueAlertConfig } from '../../services/overdueAlertConfig.js';
 import { startOverdueAlertScheduler } from '../../services/overdueAlertScheduler.js';
+import { hikerReturned } from '../../mail/hikerReturned.js';
 import { overdueHikeAlert } from '../../mail/overdueHikeAlert.js';
 
 const NOW = Date.parse('2026-12-01T15:00:00Z');
@@ -287,5 +288,21 @@ describe('overdueHikeAlert email', () => {
     const text = overdueHikeAlert({ ...hike, route: '' }, 2, { participants: [] }).text;
     expect(text).not.toContain('Route:');
     expect(text).not.toContain('Party:');
+  });
+});
+
+describe('hikerReturned email', () => {
+  it('says who is back, from where and when', () => {
+    expect(hikerReturned({
+      hID: 4, hiker_name: 'Marco Bianchi', destination: 'Chiaretto Lake', returned_at: '2026-12-01 18:20',
+    })).toEqual({
+      subject: 'Mountain Hut: Hiker returned (hike #4)',
+      text: [
+        'The hiker confirmed safe arrival. The emergency is resolved.',
+        'Hiker: Marco Bianchi',
+        'Destination: Chiaretto Lake',
+        'Returned: 2026-12-01 18:20 (Europe/Rome)',
+      ].join('\n'),
+    });
   });
 });
