@@ -132,7 +132,7 @@ describe('deliverDueAlertEmails', () => {
   it('records a generic error when sending throws, without exposing its details', async () => {
     const { deps, alertDao } = setup({ send: async () => { throw new Error('SMTP password wrong'); } });
     await deliverDueAlertEmails(deps, { clock });
-    expect(alertDao.finishEmail.mock.calls[0][1].error).toBe('Unable to prepare or send overdue email');
+    expect(alertDao.finishEmail.mock.calls[0][1].error).toBe('Unable to prepare or send hike notification');
   });
 
   it('handles several queued emails in one check', async () => {

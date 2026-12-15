@@ -14,6 +14,7 @@ const hike = {
   departure_time: '2026-12-01 09:00',
   expected_return: '2026-12-01 17:30',
 };
+const eveningHike = { departure_time: '2026-12-01 18:00', expected_return: '2026-12-01 20:00' };
 const people = (...names) => names.map(name => ({ name }));
 const register = (agent, body) => agent.post('/api/hikes').send({ ...hike, ...body });
 const hikesCount = () => ctx.db.prepare('SELECT COUNT(*) AS n FROM hikes').get().n;
@@ -96,7 +97,7 @@ describe('POST /api/hikes with participants', () => {
   it('stores a size without names and a partial list with optional phone', async () => {
     const sizeOnly = await register(marco, { party_size: 5 });
     expect(sizeOnly.body.hike).toMatchObject({ party_size: 5, participants: [] });
-    const partial = await register(marco, { party_size: 5, participants: [
+    const partial = await register(marco, { ...eveningHike, party_size: 5, participants: [
       { name: ' Marco ', phone: ' 123 ' }, { name: 'Sara', phone: ' ' },
     ] });
     expect(partial.status).toBe(201);
@@ -177,7 +178,7 @@ describe('Reading the party of a hike', () => {
   });
 
   it('keeps each hike with its own party', async () => {
-    const other = (await register(marco, { participants: people('Luca Neri') })).body.hike.hID;
+    const other = (await register(marco, { ...eveningHike, participants: people('Luca Neri') })).body.hike.hID;
     expect((await marco.get(`/api/hikes/${hID}`)).body.hike.party_size).toBe(2);
     expect((await marco.get(`/api/hikes/${other}`)).body.hike.participants)
       .toEqual([{ position: 1, name: 'Luca Neri' }]);
