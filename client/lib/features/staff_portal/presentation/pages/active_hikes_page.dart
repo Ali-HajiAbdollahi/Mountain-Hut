@@ -8,17 +8,38 @@ import '../widgets/active_hikes_section.dart';
 import '../widgets/overdue_alert_controller.dart';
 import '../widgets/overdue_hikers_list.dart';
 
-/// The hikes area of the employees (MH-21), reached from its own button in the
-/// bottom navigation, apart from the Dining area.
+/// The hikes area of the staff (MH-21), reached from its own button in the
+/// bottom navigation, apart from the Dining area. A warden ([isWarden]) gets a
+/// portal of only this page and the account, plus the emergency details.
 class ActiveHikesPage extends StatelessWidget {
   const ActiveHikesPage({
     required this.authRepository,
     required this.api,
+    this.isWarden = false,
     super.key,
   });
 
   final AuthRepository authRepository;
   final MountainHutApi api;
+  final bool isWarden;
+
+  void _openStaffPortal() =>
+      AppNavigation.navigatorKey.currentState?.pushReplacement(
+        AppNavigation.staffPortal(authRepository: authRepository, api: api),
+      );
+
+  void _openAccount() =>
+      AppNavigation.navigatorKey.currentState?.pushReplacement(
+        isWarden
+            ? AppNavigation.wardenAccount(
+                authRepository: authRepository,
+                api: api,
+              )
+            : AppNavigation.staffAccount(
+                authRepository: authRepository,
+                api: api,
+              ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -29,36 +50,22 @@ class ActiveHikesPage extends StatelessWidget {
           automaticallyImplyLeading: false,
           title: const Text('ACTIVE HIKES'),
         ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListenableBuilder(
-              listenable: OverdueAlerts.instance,
-              builder: (context, _) => Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: OverdueHikersList(hikers: OverdueAlerts.instance.hikes),
-              ),
-            ),
-            Expanded(child: ActiveHikesSection(api: api)),
-          ],
+        body: ActiveHikesSection(
+          api: api,
+          isWarden: isWarden,
+          header: ListenableBuilder(
+            listenable: OverdueAlerts.instance,
+            builder: (context, _) =>
+                OverdueHikersList(hikers: OverdueAlerts.instance.hikes),
+          ),
         ),
         bottomNavigationBar: AppBottomNavigation(
-          role: AppNavigationRole.employee,
+          role: isWarden
+              ? AppNavigationRole.warden
+              : AppNavigationRole.employee,
           selectedTab: AppNavigationTab.activeHikes,
-          onStaffPortal: () =>
-              AppNavigation.navigatorKey.currentState?.pushReplacement(
-                AppNavigation.staffPortal(
-                  authRepository: authRepository,
-                  api: api,
-                ),
-              ),
-          onAccount: () =>
-              AppNavigation.navigatorKey.currentState?.pushReplacement(
-                AppNavigation.staffAccount(
-                  authRepository: authRepository,
-                  api: api,
-                ),
-              ),
+          onStaffPortal: isWarden ? null : _openStaffPortal,
+          onAccount: _openAccount,
         ),
       ),
     );

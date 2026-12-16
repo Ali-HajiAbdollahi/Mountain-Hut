@@ -7,6 +7,7 @@ import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/tab_selector_button.dart';
 import '../../../auth/domain/entities/auth_context.dart';
+import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../auth/presentation/pages/change_password_screen.dart';
 import '../../../booking/domain/entities/booking_allocation.dart';
@@ -71,12 +72,27 @@ class _ExplorePageState extends State<ExplorePage> {
           ),
         );
       }
-      if (mounted && user['role'] == 'hiker') {
+      if (!mounted) return;
+      final role = UserRole.fromUser(user);
+      if (role?.isWarden == true) {
+        _openWardenPortal();
+      } else if (role?.isHiker == true) {
         setState(() => _isHikerSignedIn = true);
       }
     } on ApiException {
       // An anonymous visitor is expected when no session exists.
     }
+  }
+
+  /// A warden works only in the Warden Portal, which replaces the home page.
+  void _openWardenPortal() {
+    AppNavigation.navigatorKey.currentState?.pushReplacement(
+      AppNavigation.activeHikes(
+        authRepository: widget.authRepository,
+        api: widget.api,
+        isWarden: true,
+      ),
+    );
   }
 
   Future<void> _loadSlots() async {
@@ -198,6 +214,10 @@ class _ExplorePageState extends State<ExplorePage> {
 
     void handleAuthenticatedUser(Map<String, dynamic> user) {
       if (!mounted) return;
+      if (UserRole.fromUser(user)?.isWarden == true) {
+        _openWardenPortal();
+        return;
+      }
       if (user['role'] == 'employee') {
         final navigator = AppNavigation.navigatorKey.currentState;
         if (navigator == null) return;

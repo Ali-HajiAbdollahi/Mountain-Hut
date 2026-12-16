@@ -209,6 +209,9 @@ class MountainHutApi {
   Future<List<Map<String, dynamic>>> listActiveHikes() =>
       _list(ApiEndpoints.activeHikes);
 
+  Future<Map<String, dynamic>> hikeEmergencyDetails(int id) =>
+      _object('GET', ApiEndpoints.hikeEmergency(id));
+
   Future<Map<String, dynamic>> getSlot(int id) =>
       _object('GET', ApiEndpoints.timeslot(id));
 

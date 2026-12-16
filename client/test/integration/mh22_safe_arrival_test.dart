@@ -71,6 +71,34 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('shows Overdue instead of In Progress for a late hike', (
+    tester,
+  ) async {
+    final api = HikeApi()
+      ..rows = [
+        {...hike(), 'overdue': true},
+      ];
+    await showSection(tester, api);
+    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.text('In Progress'), findsNothing);
+    expect(find.text('Confirm Safe Arrival'), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+  });
+
+  testWidgets('keeps In Progress and Upcoming for hikes that are not late', (
+    tester,
+  ) async {
+    final api = HikeApi()
+      ..rows = [
+        {...hike(id: 1), 'overdue': false},
+        {...hike(id: 2, future: true), 'overdue': false},
+      ];
+    await showSection(tester, api);
+    expect(find.text('In Progress'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('Overdue'), findsNothing);
+  });
+
   testWidgets('renders details and dismisses arrival without submitting', (
     tester,
   ) async {
@@ -157,15 +185,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Please wait…'), findsOneWidget);
-    final refreshButton = find.widgetWithIcon(
-      IconButton,
-      Icons.refresh,
-    );
+    final refreshButton = find.widgetWithIcon(IconButton, Icons.refresh);
 
-    expect(
-      tester.widget<IconButton>(refreshButton).onPressed,
-      isNull,
-    );
+    expect(tester.widget<IconButton>(refreshButton).onPressed, isNull);
     api.saveGate!.completeError(
       const ApiException(404, 'NOT_FOUND', 'technical'),
     );

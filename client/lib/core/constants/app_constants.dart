@@ -13,6 +13,8 @@ class AppConstants {
   static const double radiusSm = 4;
   static const double radiusMd = 8;
   static const double radiusLg = 16;
+  static const double radiusCard = 12;
+  static const double dialogBodyHeightFactor = 0.6;
   static const double iconSizeSm = 14;
   static const double iconSizeMd = 18;
   static const double iconSizeLg = 20;
@@ -26,6 +28,7 @@ class AppConstants {
   static const double exploreContentMaxWidth = 960;
   static const double bookingContentMaxWidth = 560;
   static const double myBookingsContentMaxWidth = 600;
+  static const double detailLabelWidth = 112;
   static const double weekRouteCompactBreakpoint = 320;
   static const double tabletContentInset = 12;
   static const double desktopContentInset = 24;

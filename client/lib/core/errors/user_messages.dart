@@ -34,4 +34,5 @@ class UserMessages {
       'Reservation updated, but the email to the hiker could not be sent.';
   static const String reservationsLoadFailed =
       "We couldn't load the reservations. Please try again.";
+  static const String hikeNotFound = 'Hike not found.';
 }
