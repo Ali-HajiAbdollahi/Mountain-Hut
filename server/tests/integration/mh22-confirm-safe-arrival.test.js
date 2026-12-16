@@ -60,6 +60,27 @@ describe('MH-22 completion and cancellation', () => {
   });
 });
 
+describe('Issue #100 overdue flag on /api/hikes/mine', () => {
+  const mine = async () => (await agent.get('/api/hikes/mine')).body;
+  const setTimes = (departure, expected) => ctx.db
+    .prepare('UPDATE hikes SET departure_time = ?, expected_return = ? WHERE hID = ?')
+    .run(departure, expected, hID);
+
+  it('is false for a hike that has not started yet', async () => {
+    expect((await mine()).map(h => h.overdue)).toEqual([false]);
+  });
+
+  it('is false for an on-time hike in progress', async () => {
+    setTimes('2026-12-01 06:00', '2026-12-01 18:00');
+    expect((await mine()).map(h => h.overdue)).toEqual([false]);
+  });
+
+  it('is true once the expected return has passed', async () => {
+    setTimes('2026-11-30 08:00', '2026-11-30 18:00');
+    expect((await mine()).map(h => h.overdue)).toEqual([true]);
+  });
+});
+
 describe('MH-22 effects on the hikes monitored by the employees', () => {
   let staff;
   const complete = id => agent.post(`/api/hikes/${id}/complete`).send({});

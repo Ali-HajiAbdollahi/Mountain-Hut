@@ -46,7 +46,11 @@ export function createHikeService(hikes) {
 
     listMine(user) {
       if (user?.role !== 'hiker') throw new ForbiddenError('Hiker account required');
-      return hikes.listOwnedOpen(user.uID);
+      const nowMs = Date.now();
+      return hikes.listOwnedOpen(user.uID).map(hike => ({
+        ...hike,
+        overdue: isPastExpectedReturn(hike.expected_return, nowMs),
+      }));
     },
 
     listActive(user) {

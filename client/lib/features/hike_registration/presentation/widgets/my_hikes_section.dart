@@ -257,6 +257,7 @@ class _MyHikesSectionState extends State<MyHikesSection> {
                   child: MyHikeCard(
                     hike: hike,
                     upcoming: _notStartedYet(hike),
+                    overdue: hike['overdue'] == true,
                     busy: _busy != null && _busy == _idOf(hike),
                     actionEnabled: _busy == null,
                     onAction: () => _confirm(hike),
