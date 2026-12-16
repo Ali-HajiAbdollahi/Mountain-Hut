@@ -7,11 +7,19 @@ class PartyMembersSummary extends StatelessWidget {
   const PartyMembersSummary({
     required this.hike,
     this.showNotSpecified = false,
+    this.showHeaderIcon = true,
+    this.listLayout = false,
     super.key,
   });
 
   final Map<String, dynamic> hike;
   final bool showNotSpecified;
+
+  /// Hide the group icon when the surrounding screen already shows one.
+  final bool showHeaderIcon;
+
+  /// Full-width rows instead of floating chips.
+  final bool listLayout;
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +46,14 @@ class PartyMembersSummary extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(
-              Icons.group_outlined,
-              size: AppConstants.iconSizeSm,
-              color: AppColors.primary,
-            ),
-            const SizedBox(width: AppConstants.spacingTight),
+            if (showHeaderIcon) ...[
+              const Icon(
+                Icons.group_outlined,
+                size: AppConstants.iconSizeSm,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: AppConstants.spacingTight),
+            ],
             Expanded(
               child: Text(
                 count > 0 ? 'PARTY MEMBERS · $count' : 'PARTY MEMBERS',
@@ -74,16 +84,76 @@ class PartyMembersSummary extends StatelessWidget {
             ),
             const SizedBox(height: AppConstants.spacingXs),
           ],
-          Wrap(
-            spacing: AppConstants.spacingSm,
-            runSpacing: AppConstants.spacingSm,
-            children: [
-              for (final person in people)
-                _PartyMemberChip(name: person.name, phone: person.phone),
-            ],
-          ),
+          if (listLayout)
+            for (final person in people)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppConstants.spacingSm),
+                child: _PartyMemberTile(name: person.name, phone: person.phone),
+              )
+          else
+            Wrap(
+              spacing: AppConstants.spacingSm,
+              runSpacing: AppConstants.spacingSm,
+              children: [
+                for (final person in people)
+                  _PartyMemberChip(name: person.name, phone: person.phone),
+              ],
+            ),
         ],
       ],
+    );
+  }
+}
+
+String _memberLabel(String name, String? phone) =>
+    phone != null && phone.isNotEmpty ? '$name · $phone' : name;
+
+class _PartyMemberTile extends StatelessWidget {
+  const _PartyMemberTile({required this.name, this.phone});
+
+  final String name;
+  final String? phone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingCozy,
+        vertical: AppConstants.spacingSm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.lightControl,
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        border: Border.all(color: AppColors.lightBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppConstants.spacingXs),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.person_outline,
+              size: AppConstants.iconSizeMd,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: AppConstants.spacingCozy),
+          Expanded(
+            child: Text(
+              _memberLabel(name, phone),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -117,7 +187,7 @@ class _PartyMemberChip extends StatelessWidget {
           const SizedBox(width: AppConstants.spacingXs),
           Flexible(
             child: Text(
-              phone != null && phone!.isNotEmpty ? '$name · $phone' : name,
+              _memberLabel(name, phone),
               style: Theme.of(context).textTheme.bodySmall,
               softWrap: true,
             ),

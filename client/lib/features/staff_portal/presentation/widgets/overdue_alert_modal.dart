@@ -81,9 +81,17 @@ class _OverdueAlertModalState extends State<OverdueAlertModal> {
         .toList();
 
     return AlertDialog(
-      shape: const RoundedRectangleBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.radiusCard),
+      ),
+      clipBehavior: Clip.antiAlias,
       backgroundColor: AppColors.surface,
       titlePadding: EdgeInsets.zero,
+      contentPadding: EdgeInsets.zero,
+      actionsPadding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingMd,
+        vertical: AppConstants.spacingSm,
+      ),
       title: Container(
         padding: const EdgeInsets.all(AppConstants.spacingMd),
         color: AppColors.errorSurface,
@@ -107,33 +115,53 @@ class _OverdueAlertModalState extends State<OverdueAlertModal> {
           ],
         ),
       ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  _error!,
-                  style: textTheme.bodySmall?.copyWith(color: AppColors.danger),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight:
+              MediaQuery.sizeOf(context).height *
+              AppConstants.dialogBodyHeightFactor,
+        ),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.spacingMd,
+                    AppConstants.spacingSm,
+                    AppConstants.spacingMd,
+                    0,
+                  ),
+                  child: Text(
+                    _error!,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.danger,
+                    ),
+                  ),
+                ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.spacingMd,
+                    vertical: AppConstants.spacingSm,
+                  ),
+                  itemCount: pending.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: AppColors.lightBorder),
+                  itemBuilder: (_, index) => _AlertTile(
+                    alert: pending[index],
+                    busy: _acknowledging.contains(_idOf(pending[index])),
+                    onAcknowledge: () => _acknowledge(_idOf(pending[index])),
+                  ),
                 ),
               ),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: pending.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, index) => _AlertTile(
-                  alert: pending[index],
-                  busy: _acknowledging.contains(_idOf(pending[index])),
-                  onAcknowledge: () => _acknowledge(_idOf(pending[index])),
-                ),
-              ),
-            ),
-          ],
+              const Divider(height: 1, color: AppColors.lightBorder),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -188,12 +216,25 @@ class _AlertTile extends StatelessWidget {
                       alert['hiker_name'] as String? ?? 'Unknown hiker',
                       style: textTheme.labelLarge,
                     ),
-                    Text(
-                      overdueLabel(alert),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: color,
+                    Container(
+                      margin: const EdgeInsets.only(
+                        top: AppConstants.spacingXs,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppConstants.spacingSm,
+                        vertical: AppConstants.spacingXs,
+                      ),
+                      decoration: const ShapeDecoration(
+                        color: AppColors.errorSurface,
+                        shape: StadiumBorder(),
+                      ),
+                      child: Text(
+                        overdueLabel(alert),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: color,
+                        ),
                       ),
                     ),
                   ],
@@ -201,10 +242,14 @@ class _AlertTile extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spacingSm),
           Container(
-            padding: const EdgeInsets.all(10),
-            color: AppColors.background,
+            padding: const EdgeInsets.all(AppConstants.spacingCozy),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+              border: Border.all(color: AppColors.lightBorder),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -225,10 +270,18 @@ class _AlertTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spacingCozy),
           ElevatedButton.icon(
             onPressed: busy ? null : onAcknowledge,
-            style: ElevatedButton.styleFrom(backgroundColor: color),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: color,
+              padding: const EdgeInsets.symmetric(
+                vertical: AppConstants.spacingCozy,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+              ),
+            ),
             icon: busy
                 ? const SizedBox(
                     width: 16,

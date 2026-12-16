@@ -25,4 +25,5 @@ class UserMessages {
       'Please check your hike details and try again.';
   static const String hikeRegistrationConnection =
       'Could not reach the server. Try again.';
+  static const String hikeNotFound = 'Hike not found.';
 }
