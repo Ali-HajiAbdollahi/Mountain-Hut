@@ -1,5 +1,7 @@
 # Safe arrival API
 GET /api/hikes/mine: hiker session, array of own uncompleted hikes (including future hikes).
+Each hike carries a boolean `overdue`: true once expected_return (hut time) has passed, false
+otherwise (on time or not started yet). Only /mine adds this field.
 POST /api/hikes/:id/complete with {}: hiker session, returns 200 {hike: {...}}.
 The first confirmation records server time in Europe/Rome in returned_at.
 Repeating confirmation returns the stored timestamp unchanged.

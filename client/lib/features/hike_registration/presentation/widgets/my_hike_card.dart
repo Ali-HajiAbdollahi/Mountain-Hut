@@ -13,11 +13,13 @@ class MyHikeCard extends StatelessWidget {
     required this.busy,
     required this.actionEnabled,
     required this.onAction,
+    this.overdue = false,
     super.key,
   });
 
   static const String upcomingLabel = 'Upcoming';
   static const String inProgressLabel = 'In Progress';
+  static const String overdueLabel = 'Overdue';
   static const String cancelLabel = 'Cancel Hike';
   static const String confirmLabel = 'Confirm Safe Arrival';
   static const String waitLabel = 'Please wait…';
@@ -25,6 +27,7 @@ class MyHikeCard extends StatelessWidget {
 
   final Map<String, dynamic> hike;
   final bool upcoming;
+  final bool overdue;
   final bool busy;
   final bool actionEnabled;
   final VoidCallback onAction;
@@ -89,7 +92,7 @@ class MyHikeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppConstants.spacingSm),
-              _StatusPill(upcoming: upcoming),
+              _StatusPill(upcoming: upcoming, overdue: overdue),
             ],
           ),
           const SizedBox(height: gap),
@@ -112,6 +115,7 @@ class MyHikeCard extends StatelessWidget {
                   icon: Icons.flag_outlined,
                   label: 'Expected return time',
                   value: _time('expected_return'),
+                  emphasize: overdue,
                 ),
               ],
             ),
@@ -157,26 +161,55 @@ class MyHikeCard extends StatelessWidget {
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.upcoming});
+  const _StatusPill({required this.upcoming, required this.overdue});
 
   final bool upcoming;
+  final bool overdue;
 
   @override
   Widget build(BuildContext context) {
-    final color = upcoming ? AppColors.primary : AppColors.success;
+    final color = overdue
+        ? AppColors.danger
+        : upcoming
+        ? AppColors.primary
+        : AppColors.success;
+    final background = overdue
+        ? AppColors.errorSurface
+        : upcoming
+        ? AppColors.infoBadge
+        : AppColors.successBadge;
+    final label = overdue
+        ? MyHikeCard.overdueLabel
+        : upcoming
+        ? MyHikeCard.upcomingLabel
+        : MyHikeCard.inProgressLabel;
+    final text = Text(
+      label,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.spacingSm,
         vertical: AppConstants.spacingXs / 2,
       ),
       decoration: BoxDecoration(
-        color: upcoming ? AppColors.infoBadge : AppColors.successBadge,
+        color: background,
         borderRadius: BorderRadius.circular(AppConstants.radiusLg),
       ),
-      child: Text(
-        upcoming ? MyHikeCard.upcomingLabel : MyHikeCard.inProgressLabel,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
-      ),
+      child: overdue
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: AppConstants.iconSizeSm,
+                  color: color,
+                ),
+                const SizedBox(width: AppConstants.spacingXs),
+                text,
+              ],
+            )
+          : text,
     );
   }
 }
@@ -186,11 +219,13 @@ class _ScheduleItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.emphasize = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final bool emphasize;
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +245,15 @@ class _ScheduleItem extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               ),
-              Text(value, style: textTheme.titleMedium),
+              Text(
+                value,
+                style: emphasize
+                    ? textTheme.titleMedium?.copyWith(
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.bold,
+                      )
+                    : textTheme.titleMedium,
+              ),
             ],
           ),
         ),

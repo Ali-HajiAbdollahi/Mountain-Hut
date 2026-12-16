@@ -50,6 +50,29 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('hikeService.listMine — overdue flag', () => {
+  const listWith = hikes => createHikeService({ listOwnedOpen: vi.fn(() => hikes) }).listMine(marco);
+
+  it('flags only the hikes whose expected return has passed', () => {
+    const result = listWith([
+      storedHike({ hID: 1, expected_return: '2026-12-01 08:00' }),
+      storedHike({ hID: 2, expected_return: '2026-12-01 08:01' }),
+      storedHike({ hID: 3, departure_time: '2026-12-05 09:00', expected_return: '2026-12-05 17:00' }),
+      storedHike({ hID: 4, expected_return: '2026-11-30 17:00' }),
+    ]);
+    expect(result.map(h => [h.hID, h.overdue])).toEqual([[1, false], [2, false], [3, false], [4, true]]);
+  });
+
+  it('keeps the other fields of the hike', () => {
+    const [hike] = listWith([storedHike()]);
+    expect(hike).toMatchObject(storedHike());
+  });
+
+  it('still refuses non-hikers', () => {
+    expect(() => createHikeService({}).listMine({ uID: 1, role: 'employee' })).toThrow(ForbiddenError);
+  });
+});
+
 describe('hikeService.complete — who can complete a hike', () => {
   it.each([
     ['an employee', { uID: 1, role: 'employee' }],
