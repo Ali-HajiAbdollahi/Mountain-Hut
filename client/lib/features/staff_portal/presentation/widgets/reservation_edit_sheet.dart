@@ -6,25 +6,22 @@ import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/reservation_edit_draft.dart';
 import 'reservation_dietary_editor.dart';
-import 'reservation_guests_editor.dart';
 import 'reservation_table_selector.dart';
 
 typedef SaveReservationCallback =
-    Future<void> Function(ReservationEditResult result);
+    Future<void> Function(ReservationChanges changes);
 
 /// Opens the staff reservation edit sheet. Resolves to `true` when saved.
 Future<bool?> showReservationEditSheet(
   BuildContext context, {
   required Map<String, dynamic> booking,
-  required String hikerName,
   required SaveReservationCallback onSave,
-  List<TableOption> tables = const [],
+  required List<TableOption> tables,
 }) => showModalBottomSheet<bool>(
   context: context,
   isScrollControlled: true,
   builder: (_) => ReservationEditSheet(
     booking: booking,
-    hikerName: hikerName,
     onSave: onSave,
     tables: tables,
   ),
@@ -33,14 +30,12 @@ Future<bool?> showReservationEditSheet(
 class ReservationEditSheet extends StatefulWidget {
   const ReservationEditSheet({
     required this.booking,
-    required this.hikerName,
     required this.onSave,
-    this.tables = const [],
+    required this.tables,
     super.key,
   });
 
   final Map<String, dynamic> booking;
-  final String hikerName;
   final SaveReservationCallback onSave;
   final List<TableOption> tables;
 
@@ -51,36 +46,21 @@ class ReservationEditSheet extends StatefulWidget {
 class _ReservationEditSheetState extends State<ReservationEditSheet> {
   final _formKey = GlobalKey<FormState>();
   late final ReservationEditDraft _draft;
-  late final int _originalPartySize;
-  late final int? _originalTableId;
   bool _saving = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _draft = ReservationEditDraft.fromBooking(widget.booking);
-    _originalPartySize = _draft.partySize;
-    _originalTableId = _draft.tableId;
+    _draft = ReservationEditDraft.fromBooking(widget.booking, widget.tables);
   }
 
   /// Rebuilds the sheet after an edit and hides any stale error.
   void _changed() => setState(() => _error = null);
 
   void _setPartySize(int size) {
-    if (size < ReservationEditDraft.minPartySize ||
-        size > ReservationEditDraft.maxPartySize ||
-        size < _draft.guests.length) {
-      return;
-    }
-    setState(() {
-      _draft.partySize = size;
-      for (final need in _draft.needs) {
-        final people = need.people;
-        if (people != null && people > size) need.people = null;
-      }
-      _error = null;
-    });
+    _draft.setPartySize(size);
+    _changed();
   }
 
   Future<void> _save() async {
@@ -95,7 +75,7 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
       _error = null;
     });
     try {
-      await widget.onSave(_draft.toResult());
+      await widget.onSave(_draft.changes);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
@@ -110,22 +90,6 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
         _saving = false;
         _error = UserMessages.reservationUpdateFailed;
       });
-    }
-
-    final tableId = _draft.tableId;
-    if (tableId != null) {
-      final table = widget.tables.where((t) => t.id == tableId).firstOrNull;
-      if (table != null &&
-          table.seatsFreeFor(
-                currentTableId: _originalTableId,
-                currentPartySize: _originalPartySize,
-              ) <
-              _draft.partySize) {
-        setState(
-          () => _error = 'The selected table does not have enough free seats.',
-        );
-        return;
-      }
     }
   }
 
@@ -150,7 +114,7 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'Edit reservation · ${widget.hikerName}',
+                    'Edit reservation · ${widget.booking['contact_name']}',
                     style: textTheme.titleMedium,
                   ),
                 ),
@@ -177,38 +141,22 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
                     const SizedBox(height: AppConstants.spacingSm),
                     _PartySizeStepper(
                       value: _draft.partySize,
-                      canDecrease:
-                          _draft.partySize >
-                              ReservationEditDraft.minPartySize &&
-                          _draft.partySize > _draft.guests.length,
-                      canIncrease:
-                          _draft.partySize < ReservationEditDraft.maxPartySize,
+                      canDecrease: _draft.partySize > 1,
+                      canIncrease: _draft.partySize < _draft.maxPartySize,
                       onChanged: _setPartySize,
                     ),
-                    if (_draft.partySize != _originalPartySize)
+                    if (_draft.partySize != _draft.originalSize)
                       Padding(
                         padding: const EdgeInsets.only(
                           top: AppConstants.spacingXs,
                         ),
                         child: Text(
-                          'Was $_originalPartySize',
+                          'Was ${_draft.originalSize}',
                           style: textTheme.bodySmall?.copyWith(
                             color: AppColors.textSecondary,
                           ),
                         ),
                       ),
-                    const SizedBox(height: AppConstants.spacingLg),
-                    Text('Guests', style: textTheme.labelLarge),
-                    const SizedBox(height: AppConstants.spacingSm),
-                    ReservationGuestsEditor(
-                      guests: _draft.guests,
-                      partySize: _draft.partySize,
-                      onAdd: () =>
-                          setState(() => _draft.guests.add(ReservationGuest())),
-                      onRemove: (guest) =>
-                          setState(() => _draft.guests.remove(guest)),
-                      onChanged: _changed,
-                    ),
                     // --- MH-226: dietary restrictions & allergies ---
                     const SizedBox(height: AppConstants.spacingLg),
                     Text(
@@ -226,22 +174,20 @@ class _ReservationEditSheetState extends State<ReservationEditSheet> {
                       onChanged: _changed,
                     ),
                     // --- MH-227: table reassignment ---
-                    if (widget.tables.isNotEmpty) ...[
-                      const SizedBox(height: AppConstants.spacingLg),
-                      Text('Table', style: textTheme.labelLarge),
-                      const SizedBox(height: AppConstants.spacingSm),
-                      ReservationTableSelector(
-                        tables: widget.tables,
-                        selectedId: _draft.tableId,
-                        currentTableId: _originalTableId,
-                        currentPartySize: _originalPartySize,
-                        partySize: _draft.partySize,
-                        onSelected: (id) => setState(() {
-                          _draft.tableId = id;
-                          _error = null;
-                        }),
-                      ),
-                    ],
+                    const SizedBox(height: AppConstants.spacingLg),
+                    Text('Tables', style: textTheme.labelLarge),
+                    const SizedBox(height: AppConstants.spacingSm),
+                    ReservationTableSelector(
+                      draft: _draft,
+                      onSeats: (table, seats) {
+                        _draft.setSeats(table, seats);
+                        _changed();
+                      },
+                      onReset: () {
+                        _draft.resetSeats();
+                        _changed();
+                      },
+                    ),
                     if (_error != null) ...[
                       const SizedBox(height: AppConstants.spacingMd),
                       Container(

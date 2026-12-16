@@ -2,140 +2,124 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../domain/entities/reservation_edit_draft.dart';
 
-class TableOption {
-  const TableOption({
-    required this.id,
-    required this.label,
-    required this.capacity,
-    required this.taken,
-  });
-
-  final int id;
-  final String label;
-  final int capacity;
-
-  /// Seats already booked at this table in the slot (this reservation included).
-  final int taken;
-
-  /// VERIFICARE le chiavi con la risposta di GET /timeslots/:id e slotDao.js.
-  factory TableOption.fromJson(Map<String, dynamic> json) {
-    final id = ((json['tableID'] ?? json['id']) as num).toInt();
-    return TableOption(
-      id: id,
-      label: json['name']?.toString() ?? 'Table $id',
-      capacity: (json['capacity'] as num?)?.toInt() ?? 0,
-      taken: (json['booked_seats'] as num?)?.toInt() ?? 0,
-    );
-  }
-
-  /// Free seats if this reservation moved here. On the table it already
-  /// occupies, its own seats count as free.
-  int seatsFreeFor({
-    required int? currentTableId,
-    required int currentPartySize,
-  }) => capacity - taken + (id == currentTableId ? currentPartySize : 0);
-}
-
+/// Assigns the party to one or more tables (MH-227).
 class ReservationTableSelector extends StatelessWidget {
   const ReservationTableSelector({
-    required this.tables,
-    required this.selectedId,
-    required this.currentTableId,
-    required this.currentPartySize,
-    required this.partySize,
-    required this.onSelected,
+    required this.draft,
+    required this.onSeats,
+    required this.onReset,
     super.key,
   });
 
-  final List<TableOption> tables;
-  final int? selectedId;
-  final int? currentTableId;
-  final int currentPartySize;
-  final int partySize;
-  final ValueChanged<int> onSelected;
+  final ReservationEditDraft draft;
+  final void Function(int table, int seats) onSeats;
+  final VoidCallback onReset;
+
+  String get _summary {
+    if (draft.manualSeating) {
+      return '${draft.assignedSeats} of ${draft.partySize} people seated';
+    }
+    return draft.partySize == draft.originalSize
+        ? 'Change the seats to move people to other tables.'
+        : 'The tables will be assigned automatically, unless you choose them.';
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final complete =
+        !draft.manualSeating || draft.assignedSeats == draft.partySize;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final table in tables)
-          Builder(
-            builder: (_) {
-              final left = table.seatsFreeFor(
-                currentTableId: currentTableId,
-                currentPartySize: currentPartySize,
-              );
-              final fits = left >= partySize;
-              final selected = table.id == selectedId;
-              final isCurrent = table.id == currentTableId;
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppConstants.spacingSm),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                  onTap: fits ? () => onSelected(table.id) : null,
-                  child: Container(
-                    padding: const EdgeInsets.all(AppConstants.spacingCozy),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.primary.withValues(alpha: 0.08)
-                          : AppColors.lightControl,
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusMd,
-                      ),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.lightBorder,
-                        width: selected ? 2 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          selected
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          color: fits
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                          size: AppConstants.iconSizeLg,
-                        ),
-                        const SizedBox(width: AppConstants.spacingCozy),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isCurrent
-                                    ? '${table.label} (current)'
-                                    : table.label,
-                                style: textTheme.labelLarge,
-                              ),
-                              Text(
-                                fits
-                                    ? '$left of ${table.capacity} seats free'
-                                    : 'Only $left seats free — not enough for $partySize',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: fits
-                                      ? AppColors.textSecondary
-                                      : AppColors.danger,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+        Text(
+          _summary,
+          style: textTheme.bodySmall?.copyWith(
+            color: complete ? AppColors.textSecondary : AppColors.danger,
+          ),
+        ),
+        const SizedBox(height: AppConstants.spacingSm),
+        for (final table in draft.options)
+          _TableRow(
+            table: table,
+            seats: draft.seats[table.number] ?? 0,
+            onChanged: (seats) => onSeats(table.number, seats),
+          ),
+        if (draft.manualSeating)
+          TextButton(
+            onPressed: onReset,
+            child: const Text('Undo table changes'),
           ),
       ],
+    );
+  }
+}
+
+class _TableRow extends StatelessWidget {
+  const _TableRow({
+    required this.table,
+    required this.seats,
+    required this.onChanged,
+  });
+
+  final TableOption table;
+  final int seats;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final left = table.available - seats;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppConstants.spacingSm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppConstants.spacingCozy,
+          vertical: AppConstants.spacingXs,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.lightControl,
+          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+          border: Border.all(
+            color: seats > 0 ? AppColors.primary : AppColors.lightBorder,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Table ${table.number}', style: textTheme.labelLarge),
+                  Text(
+                    '$left of ${table.capacity} seats free',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.remove_circle_outline),
+              color: AppColors.primary,
+              tooltip: 'Remove a person from table ${table.number}',
+              onPressed: seats > 0 ? () => onChanged(seats - 1) : null,
+            ),
+            Text('$seats', style: textTheme.titleMedium),
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              color: AppColors.primary,
+              tooltip: 'Add a person to table ${table.number}',
+              onPressed: left > 0 ? () => onChanged(seats + 1) : null,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

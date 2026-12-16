@@ -102,7 +102,7 @@ class ReservationDietaryEditor extends StatelessWidget {
                           items: [
                             const DropdownMenuItem<int?>(
                               value: null,
-                              child: Text('Whole party'),
+                              child: Text('People not specified'),
                             ),
                             for (var i = 1; i <= partySize; i++)
                               DropdownMenuItem<int?>(

@@ -373,63 +373,31 @@ class MountainHutApi {
         'requirements': requirementsPayload(requirements),
       });
 
+    /// Only the given fields are changed. Without [tables], a new party size
+    /// is seated automatically by the server.
     Future<Map<String, dynamic>> updateStaffBooking(
-    int id, {
-    int? people,
-    List<Map<String, dynamic>>? requirements,
-    int? tableId,
-    }) async {
-      try {
-        return await _object(
-          'PATCH',
-          ApiEndpoints.staffBooking(id),
-          body: {
-            'n_people': ?people,
-            'requirements': ?(requirements == null
-                ? null
-                : requirementsPayload(requirements)),
-            'tableID': ?tableId,
-          },
-        );
-      } on ApiException catch (e) {
-        if (e.status == 404 || e.status == 405 || e.status == 501) {
-          throw const ApiException(
-            501,
-            'NOT_IMPLEMENTED',
-            UserMessages.reservationUpdateUnavailable,
-          );
-        }
-        rethrow;
-      }
-    }
+      int id, {
+      int? people,
+      List<Map<String, dynamic>>? requirements,
+      List<Map<String, dynamic>>? tables,
+    }) => _object(
+      'PATCH',
+      ApiEndpoints.staffBooking(id),
+      body: {
+        'n_people': ?people,
+        'requirements': ?(requirements == null
+            ? null
+            : requirementsPayload(requirements)),
+        'tables': ?tables,
+      },
+    );
 
-    Future<List<Map<String, dynamic>>> listStaffBookings({String? date}) async {
-      try {
-        final data = await _request(
-          'GET',
-          ApiEndpoints.staffBookings,
-          query: {'date': ?date},
-        );
-        final list = data is Map ? data['bookings'] : data;
-        if (list is! List || list.any((item) => item is! Map<String, dynamic>)) {
-          throw const ApiException(
-            200,
-            'INVALID_RESPONSE',
-            UserMessages.invalidResponse,
-          );
-        }
-        return list.cast<Map<String, dynamic>>();
-      } on ApiException catch (e) {
-        if (e.status == 404 || e.status == 405 || e.status == 501) {
-          throw const ApiException(
-            501,
-            'NOT_IMPLEMENTED',
-            UserMessages.reservationUpdateUnavailable,
-          );
-        }
-        rethrow;
-      }
-    }
+    Future<List<Map<String, dynamic>>> listStaffBookings({
+      required String date,
+    }) => _list(
+      ApiEndpoints.staffBookings,
+      query: {'date': date, 'status': 'active'},
+    );
 
     Future<Map<String, dynamic>> registerHike(
       Map<String, dynamic> hike,

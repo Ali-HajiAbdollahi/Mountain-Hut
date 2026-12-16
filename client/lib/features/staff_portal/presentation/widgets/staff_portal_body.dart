@@ -7,7 +7,7 @@ import 'walk_in_booking_section.dart';
 import 'staff_bookings_section.dart';
 
 /// The Dining area of the staff; active hikes have their own page.
-enum _StaffTab { capacity, booking }
+enum _StaffTab { capacity, booking, reservations }
 
 class StaffPortalBody extends StatefulWidget {
   const StaffPortalBody({required this.api, super.key});
@@ -49,6 +49,15 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
                     onTap: () => setState(() => _tab = _StaffTab.booking),
                   ),
                 ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _TabButton(
+                    icon: Icons.edit_calendar_outlined,
+                    label: 'Reservations',
+                    selected: _tab == _StaffTab.reservations,
+                    onTap: () => setState(() => _tab = _StaffTab.reservations),
+                  ),
+                ),
               ],
             ),
           ),
@@ -59,7 +68,11 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
             children: [
               SlotCapacitySection(api: widget.api),
               WalkInBookingSection(api: widget.api),
-              StaffBookingsSection(api: widget.api),
+              // Built when opened, so that the list is always up to date.
+              if (_tab == _StaffTab.reservations)
+                StaffBookingsSection(api: widget.api)
+              else
+                const SizedBox.shrink(),
             ],
           ),
         ),

@@ -28,6 +28,10 @@ class UserMessages {
   static const String reservationUpdated = 'Reservation updated.';
   static const String reservationUpdateFailed =
       "We couldn't update this reservation. Please try again.";
-  static const String reservationUpdateUnavailable =
-      'Editing reservations is not available on the server yet.';
+  static const String reservationUpdatedEmailSent =
+      'Reservation updated. The hiker has been notified by email.';
+  static const String reservationUpdatedEmailFailed =
+      'Reservation updated, but the email to the hiker could not be sent.';
+  static const String reservationsLoadFailed =
+      "We couldn't load the reservations. Please try again.";
 }
