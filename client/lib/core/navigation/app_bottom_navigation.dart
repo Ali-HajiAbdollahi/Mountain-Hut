@@ -4,7 +4,7 @@ import '../../features/staff_portal/presentation/widgets/overdue_alert_controlle
 import '../../features/staff_portal/presentation/widgets/overdue_badge.dart';
 import '../theme/app_colors.dart';
 
-enum AppNavigationRole { anonymous, hiker, employee }
+enum AppNavigationRole { anonymous, hiker, employee, warden }
 
 enum AppNavigationTab { explore, bookings, account, staffPortal, activeHikes }
 
@@ -28,7 +28,7 @@ class AppBottomNavigation extends StatelessWidget {
   final VoidCallback? onStaffPortal;
   final VoidCallback? onActiveHikes;
 
-  /// The icon of [item]; for employees, Active Hikes shows how many hikers are overdue.
+  /// The icon of [item]; for staff, Active Hikes shows how many hikers are overdue.
   Widget _icon(_Item item) {
     final icon = Icon(
       item.icon,
@@ -37,8 +37,9 @@ class AppBottomNavigation extends StatelessWidget {
           ? AppColors.primary
           : AppColors.textSecondary,
     );
-    if (role != AppNavigationRole.employee ||
-        item.tab != AppNavigationTab.activeHikes) {
+    final isStaff =
+        role == AppNavigationRole.employee || role == AppNavigationRole.warden;
+    if (!isStaff || item.tab != AppNavigationTab.activeHikes) {
       return icon;
     }
     return ListenableBuilder(
@@ -78,6 +79,21 @@ class AppBottomNavigation extends StatelessWidget {
           AppNavigationTab.staffPortal,
           onStaffPortal,
         ),
+        _Item(
+          Icons.hiking,
+          'Active Hikes',
+          AppNavigationTab.activeHikes,
+          onActiveHikes,
+        ),
+        _Item(
+          Icons.person_outline,
+          'Account',
+          AppNavigationTab.account,
+          onAccount,
+        ),
+      ],
+      // Wardens: only the active hikes and the account.
+      AppNavigationRole.warden => [
         _Item(
           Icons.hiking,
           'Active Hikes',

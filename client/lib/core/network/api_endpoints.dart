@@ -39,6 +39,7 @@ class ApiEndpoints {
 
   static String hike(int id) => '$hikes/$id';
   static String hikeCompletion(int id) => '$hikes/$id/complete';
+  static String hikeEmergency(int id) => '$hikes/$id/emergency';
   
   static const String occupancy = '/occupancy';
   static const String hikeAlerts = '$hikes/alerts';

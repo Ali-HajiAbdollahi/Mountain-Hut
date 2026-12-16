@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/mountain_hut_api.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../hike_registration/presentation/widgets/party_members_summary.dart';
 
 Future<void> showHikePartyDialog(
@@ -49,7 +51,56 @@ class _HikePartyDialogState extends State<HikePartyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Party of ${widget.hikerName}'),
+      backgroundColor: AppColors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.radiusCard),
+      ),
+      titlePadding: EdgeInsets.zero,
+      title: Container(
+        padding: const EdgeInsets.all(AppConstants.spacingMd),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.lightBorder)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppConstants.spacingSm),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.group_outlined,
+                color: AppColors.primary,
+                size: AppConstants.iconSizeLg,
+              ),
+            ),
+            const SizedBox(width: AppConstants.spacingCozy),
+            Expanded(
+              child: Text(
+                'Party of ${widget.hikerName}',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.text,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppConstants.spacingMd,
+        AppConstants.spacingMd,
+        AppConstants.spacingMd,
+        AppConstants.spacingXs,
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        AppConstants.spacingMd,
+        0,
+        AppConstants.spacingMd,
+        AppConstants.spacingXs,
+      ),
       content: SizedBox(
         width: 360,
         child: FutureBuilder<Map<String, dynamic>>(
@@ -81,6 +132,8 @@ class _HikePartyDialogState extends State<HikePartyDialog> {
               child: PartyMembersSummary(
                 hike: snapshot.data!,
                 showNotSpecified: true,
+                showHeaderIcon: false,
+                listLayout: true,
               ),
             );
           },

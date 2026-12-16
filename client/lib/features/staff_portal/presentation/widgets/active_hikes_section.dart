@@ -1,14 +1,28 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'hike_party_dialog.dart';
+import 'overdue_tag.dart';
 
 class ActiveHikesSection extends StatefulWidget {
-  const ActiveHikesSection({required this.api, super.key});
+  const ActiveHikesSection({
+    required this.api,
+    this.isWarden = false,
+    this.header,
+    super.key,
+  });
 
   final MountainHutApi api;
+
+  /// Shown above the hikes, scrolling with them in every state.
+  final Widget? header;
+
+  /// Only a warden can open the emergency details of an overdue hike.
+  final bool isWarden;
 
   @override
   State<ActiveHikesSection> createState() => _ActiveHikesSectionState();
@@ -86,72 +100,113 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.error_outline,
-                color: AppColors.danger,
-                size: 36,
-              ),
-              const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              ElevatedButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (_hikes.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.hiking, size: 48, color: AppColors.textSecondary),
-              SizedBox(height: 12),
-              Text(
-                'No active hikes',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'Active hikes will appear here when hikers depart.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return RefreshIndicator(
       onRefresh: () => _load(),
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [        if (widget.header != null) ...[
+          widget.header!,
+          const SizedBox(height: AppConstants.spacingLg),
+        ], ..._stateChildren()],
+      ),
+    );
+  }
+
+  List<Widget> _stateChildren() {
+    if (_loading) {
+      return const [
+        Padding(
+          padding: EdgeInsets.all(AppConstants.spacingLg),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (_error != null) return [_buildError(_error!)];
+    if (_hikes.isEmpty) return [_buildEmpty()];
+    return [
+      Text(
+        '${_hikes.length} active ${_hikes.length == 1 ? 'hike' : 'hikes'}',
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: AppColors.text,
+        ),
+      ),
+      const SizedBox(height: 12),
+      ..._hikes.map(_buildHikeCard),
+    ];
+  }
+
+  Widget _buildError(String message) {
+    return Padding(
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
+      child: Column(
         children: [
-          Text(
-            '${_hikes.length} active ${_hikes.length == 1 ? 'hike' : 'hikes'}',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
+          const Icon(Icons.error_outline, color: AppColors.danger, size: 36),
           const SizedBox(height: 12),
-          ..._hikes.map(_buildHikeCard),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          ElevatedButton(onPressed: _load, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return const Padding(
+      padding: EdgeInsets.all(AppConstants.spacingLg),
+      child: Column(
+        children: [
+          Icon(Icons.hiking, size: 48, color: AppColors.textSecondary),
+          SizedBox(height: 12),
+          Text(
+            'No active hikes',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Active hikes will appear here when hikers depart.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openEmergencyDetails(int hikeId) async {
+    await Navigator.of(
+      context,
+    ).push(AppNavigation.emergencyDetails(api: widget.api, hikeId: hikeId));
+    if (mounted) _load(showLoading: false);
+  }
+
+  Widget _buildActions(Map<String, dynamic> hike, int hikeId, bool isOverdue) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: AppConstants.spacingSm,
+        children: [
+          TextButton.icon(
+            onPressed: () => showHikePartyDialog(
+              context,
+              api: widget.api,
+              hikeId: hikeId,
+              hikerName: hike['hiker_name']?.toString() ?? 'Unknown hiker',
+            ),
+            icon: const Icon(Icons.group_outlined),
+            label: const Text('View party'),
+          ),
+          if (isOverdue && widget.isWarden)
+            TextButton.icon(
+              key: ValueKey('view-emergency-details-$hikeId'),
+              onPressed: () => _openEmergencyDetails(hikeId),
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              icon: const Icon(Icons.emergency_outlined),
+              label: const Text('View emergency details'),
+            ),
         ],
       ),
     );
@@ -163,13 +218,18 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
         .map((point) => point['name']?.toString() ?? '')
         .where((name) => name.isNotEmpty)
         .toList();
+    final isOverdue = hike['overdue'] == true;
+    final hikeId = (hike['hID'] as num?)?.toInt();
 
     return Card(
+      key: hikeId == null ? null : ValueKey('active-hike-card-$hikeId'),
       margin: const EdgeInsets.only(bottom: 12),
-      color: AppColors.surface,
+      color: isOverdue ? AppColors.errorSurface : AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.lightBorder),
+        borderRadius: BorderRadius.circular(AppConstants.radiusCard),
+        side: BorderSide(
+          color: isOverdue ? AppColors.danger : AppColors.lightBorder,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -189,7 +249,14 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
                     ),
                   ),
                 ),
-                const Icon(Icons.directions_walk, color: AppColors.success),
+                if (isOverdue)
+                  OverdueTag(
+                    key: hikeId == null
+                        ? null
+                        : ValueKey('overdue-badge-$hikeId'),
+                  )
+                else
+                  const Icon(Icons.directions_walk, color: AppColors.success),
               ],
             ),
             const Divider(height: 24),
@@ -204,6 +271,7 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
               Icons.schedule,
               'Expected return',
               hike['expected_return']?.toString() ?? 'Not specified',
+              emphasize: isOverdue,
             ),
             if (waypoints.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -239,27 +307,19 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
                 ),
               ),
             ],
-            if (hike['hID'] is num)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => showHikePartyDialog(
-                    context,
-                    api: widget.api,
-                    hikeId: (hike['hID'] as num).toInt(),
-                    hikerName: hike['hiker_name']?.toString() ?? 'Unknown hiker',
-                  ),
-                  icon: const Icon(Icons.group_outlined),
-                  label: const Text('View party'),
-                ),
-              ),
+            if (hikeId != null) _buildActions(hike, hikeId, isOverdue),
           ],
         ),
       ),
     );
   }
 
-  Widget _detail(IconData icon, String label, String value) {
+  Widget _detail(
+    IconData icon,
+    String label,
+    String value, {
+    bool emphasize = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -268,7 +328,7 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
           Icon(icon, size: 18, color: AppColors.textSecondary),
           const SizedBox(width: 8),
           SizedBox(
-            width: 112,
+            width: AppConstants.detailLabelWidth,
             child: Text(
               label,
               style: const TextStyle(color: AppColors.textSecondary),
@@ -277,9 +337,9 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                color: AppColors.text,
-                fontWeight: FontWeight.w500,
+              style: TextStyle(
+                color: emphasize ? AppColors.danger : AppColors.text,
+                fontWeight: emphasize ? FontWeight.bold : FontWeight.w500,
               ),
             ),
           ),

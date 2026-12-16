@@ -12,6 +12,7 @@ import '../../features/explore/presentation/pages/explore_page.dart';
 import '../../features/hiker_portal/presentation/pages/my_bookings_page.dart';
 import '../../features/account/presentation/pages/account_page.dart';
 import '../../features/staff_portal/presentation/pages/active_hikes_page.dart';
+import '../../features/staff_portal/presentation/pages/emergency_details_page.dart';
 import '../../features/staff_portal/presentation/pages/staff_dashboard_page.dart';
 import '../../features/hike_registration/presentation/pages/hike_registration_page.dart';
 import '../../features/staff_portal/presentation/pages/occupancy_dashboard_page.dart';
@@ -101,6 +102,7 @@ class AppNavigation {
   static Route<void> account({
     AuthRepository? authRepository,
     required MountainHutApi api,
+    bool isWarden = false,
     VoidCallback? onExplore,
     VoidCallback? onBookings,
     VoidCallback? onStaffPortal,
@@ -113,11 +115,31 @@ class AppNavigation {
       pageBuilder: (context, animation, secondaryAnimation) => AccountPage(
         api: api,
         authRepository: authRepository,
+        isWarden: isWarden,
         onExplore: onExplore,
         onBookings: onBookings,
         onStaffPortal: onStaffPortal,
         onActiveHikes: onActiveHikes,
         onLogout: onLogout,
+      ),
+    );
+  }
+
+  /// The account page of a warden, linked to the active hikes.
+  static Route<void> wardenAccount({
+    required AuthRepository authRepository,
+    required MountainHutApi api,
+  }) {
+    return account(
+      authRepository: authRepository,
+      api: api,
+      isWarden: true,
+      onActiveHikes: () => navigatorKey.currentState?.pushReplacement(
+        activeHikes(authRepository: authRepository, api: api, isWarden: true),
+      ),
+      onLogout: () => navigatorKey.currentState?.pushAndRemoveUntil(
+        explore(authRepository: authRepository, api: api),
+        (route) => false,
       ),
     );
   }
@@ -153,16 +175,34 @@ class AppNavigation {
     );
   }
 
-  /// Hikes area of the employees: the hikers currently out (MH-21).
+  /// Hikes area of the staff: the hikers currently out (MH-21). Wardens also
+  /// get the emergency details of overdue hikes (MH-74).
   static Route<void> activeHikes({
     required AuthRepository authRepository,
     required MountainHutApi api,
+    bool isWarden = false,
+  }) {
+    return PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (context, animation, secondaryAnimation) => ActiveHikesPage(
+        authRepository: authRepository,
+        api: api,
+        isWarden: isWarden,
+      ),
+    );
+  }
+
+  /// Emergency details of an overdue hike (warden only).
+  static Route<void> emergencyDetails({
+    required MountainHutApi api,
+    required int hikeId,
   }) {
     return PageRouteBuilder<void>(
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (context, animation, secondaryAnimation) =>
-          ActiveHikesPage(authRepository: authRepository, api: api),
+          EmergencyDetailsPage(api: api, hikeId: hikeId),
     );
   }
 
@@ -175,7 +215,7 @@ class AppNavigation {
     );
   }
 
-    static Route<void> occupancyDashboard({
+  static Route<void> occupancyDashboard({
     required AuthRepository authRepository,
     required MountainHutApi api,
   }) {
@@ -183,8 +223,7 @@ class AppNavigation {
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (context, animation, secondaryAnimation) =>
-          OccupancyDashboardPage(
-              authRepository: authRepository, api: api),
+          OccupancyDashboardPage(authRepository: authRepository, api: api),
     );
   }
 }

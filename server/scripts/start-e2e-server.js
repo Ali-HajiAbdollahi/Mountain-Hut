@@ -21,6 +21,8 @@ const db = new DatabaseSync(file);
 db.exec(fs.readFileSync(path.join(databaseDir, 'schema.sql'), 'utf8'));
 db.exec('PRAGMA foreign_keys = ON');
 db.exec(fs.readFileSync(path.join(databaseDir, 'seed.sql'), 'utf8'));
+db.exec(`INSERT INTO users (name, email, phone, role, password, salt)
+  SELECT 'Walter Warden', 'warden@hut.it', '3331110001', 'warden', password, salt FROM users WHERE uID = 1`);
 db.close();
 
 process.env.DB_PATH = file;
@@ -33,14 +35,18 @@ process.env.OVERDUE_CHECK_INTERVAL_MS ??= '1000';
 console.log(`E2E database: ${file}`);
 await import('../index.js');
 
-// Test-only helper for MH-24, listening on localhost:3002 and only in this E2E script:
+// Test-only helper for MH-24 and MH-25, listening on localhost:3002 and only in this E2E script:
 // the API refuses departures in the past, so a hike that is already overdue is written
-// directly in the E2E database.  POST /overdue-hikes {email, destination, minutesLate}
+// directly in the E2E database.  POST /overdue-hikes
+// {email, destination, minutesLate, waypoints?: [name], partySize?, participants?: [{name, phone?}]}
 const fixtures = new DatabaseSync(file);
 fixtures.exec('PRAGMA busy_timeout = 5000');
 const userByEmail = fixtures.prepare('SELECT uID FROM users WHERE email = ?');
 const insertHike = fixtures.prepare(`INSERT INTO hikes
-  (uID, destination, route, departure_time, expected_return) VALUES (?, ?, ?, ?, ?)`);
+  (uID, destination, route, departure_time, expected_return, party_size) VALUES (?, ?, ?, ?, ?, ?)`);
+const insertWaypoint = fixtures.prepare('INSERT INTO hike_waypoints (hID, position, name) VALUES (?, ?, ?)');
+const insertParticipant = fixtures.prepare(
+  'INSERT INTO hike_participants (hID, position, name, phone) VALUES (?, ?, ?, ?)');
 const hutTime = dt => dt.toFormat('yyyy-MM-dd HH:mm');
 
 http.createServer((req, res) => {
@@ -53,12 +59,15 @@ http.createServer((req, res) => {
   req.on('data', chunk => { body += chunk; });
   req.on('end', () => {
     try {
-      const { email, destination, minutesLate } = JSON.parse(body);
+      const { email, destination, minutesLate, waypoints = [], partySize = null, participants = [] } =
+        JSON.parse(body);
       const user = userByEmail.get(email);
       if (!user || !Number.isInteger(minutesLate) || minutesLate < 0) return res.writeHead(400).end();
       const expectedReturn = DateTime.now().setZone(HUT_ZONE).minus({ minutes: minutesLate });
       const hID = Number(insertHike.run(user.uID, destination, 'via the old trail',
-        hutTime(expectedReturn.minus({ hours: 4 })), hutTime(expectedReturn)).lastInsertRowid);
+        hutTime(expectedReturn.minus({ hours: 4 })), hutTime(expectedReturn), partySize).lastInsertRowid);
+      waypoints.forEach((name, i) => insertWaypoint.run(hID, i + 1, name));
+      participants.forEach((p, i) => insertParticipant.run(hID, i + 1, p.name, p.phone ?? null));
       res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({ hID }));
     } catch {
       res.writeHead(400).end();
