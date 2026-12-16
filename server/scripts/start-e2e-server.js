@@ -21,6 +21,8 @@ const db = new DatabaseSync(file);
 db.exec(fs.readFileSync(path.join(databaseDir, 'schema.sql'), 'utf8'));
 db.exec('PRAGMA foreign_keys = ON');
 db.exec(fs.readFileSync(path.join(databaseDir, 'seed.sql'), 'utf8'));
+db.exec(`INSERT INTO users (name, email, phone, role, password, salt)
+  SELECT 'Walter Warden', 'warden@hut.it', '3331110001', 'warden', password, salt FROM users WHERE uID = 1`);
 db.close();
 
 process.env.DB_PATH = file;
