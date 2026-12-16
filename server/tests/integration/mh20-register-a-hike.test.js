@@ -136,3 +136,52 @@ describe('POST /api/hikes', () => {
     })]);
   });
 });
+
+describe('POST /api/hikes — overlapping hikes', () => {
+  beforeEach(async () => {
+    await register({ ...hike, departure_time: '2026-12-02 10:00', expected_return: '2026-12-02 15:00' });
+  });
+
+  const registerAt = (from, to, agent) => register(
+    { ...hike, departure_time: `2026-12-02 ${from}`, expected_return: `2026-12-02 ${to}` }, agent);
+
+  it.each([
+    ['starting during the first hike', '14:00', '18:00'],
+    ['ending during the first hike', '08:00', '11:00'],
+    ['containing the first hike', '08:00', '18:00'],
+  ])('rejects a second hike %s with 409', async (_, from, to) => {
+    const res = await registerAt(from, to);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('You already have an overlapping hike');
+    expect(hikesInDb()).toBe(1);
+  });
+
+  it('rejects an overlapping hike registered with its party', async () => {
+    const res = await register({ ...hike, departure_time: '2026-12-02 11:00',
+      expected_return: '2026-12-02 12:00', participants: [{ name: 'Sara' }] });
+    expect(res.status).toBe(409);
+    expect(hikesInDb()).toBe(1);
+  });
+
+  it('accepts hikes that only touch the first one', async () => {
+    expect((await registerAt('08:00', '10:00')).status).toBe(201);
+    expect((await registerAt('15:00', '18:00')).status).toBe(201);
+  });
+
+  it('accepts a hike at the same time as a cancelled one', async () => {
+    const [{ hID }] = (await marco.get('/api/hikes/mine')).body;
+    await marco.post(`/api/hikes/${hID}/complete`).send({});
+    expect((await registerAt('10:00', '15:00')).status).toBe(201);
+  });
+
+  it('accepts a hike at the same time as the one of another hiker', async () => {
+    addHiker(ctx, { name: 'Sara Verdi', email: 'sara@mail.it' });
+    expect((await registerAt('10:00', '15:00', await loginAs(ctx, 'sara@mail.it'))).status).toBe(201);
+  });
+
+  it('rejects a hike that departs right now', async () => {
+    const res = await register({ ...hike, departure_time: '2026-12-01 08:00' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('The hike has already started');
+  });
+});

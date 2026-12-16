@@ -2,14 +2,14 @@
 -- Remember: PRAGMA foreign_keys = ON must be run on EVERY connection.
 PRAGMA foreign_keys = ON;
  
--- Registered users only (hikers with an account, and employees).
+-- Registered users only (hikers with an account, employees and wardens).
 -- Temporary hikers (MH-07) are NOT stored here: they live only in bookings.
 CREATE TABLE users (
   uID       INTEGER PRIMARY KEY,
   name      TEXT    NOT NULL,
   email     TEXT    NOT NULL UNIQUE COLLATE NOCASE,
   phone     TEXT,
-  role      TEXT    NOT NULL CHECK (role IN ('hiker', 'employee')),
+  role      TEXT    NOT NULL DEFAULT 'hiker' CHECK (role IN ('hiker', 'employee', 'warden')),
   password  TEXT,                      -- hash; NULL = profile created by an employee (MH-07), login not yet enabled
   salt      TEXT,
   -- 1 = account created by an employee with a random password: it must be changed at the next login (MH-07)
@@ -62,6 +62,13 @@ CREATE TABLE bookings (
   n_people       INTEGER NOT NULL CHECK (n_people > 0),
   created_at     TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_by     INTEGER REFERENCES users(uID),   -- employee, NULL if booked via the web
+  -- Last change (MH-13) and cancellation by the staff (MH-15), in UTC like created_at.
+  -- cancelled_at NULL => the booking is active. A hiker who cancels their own booking deletes it (MH-08).
+  updated_at     TEXT,
+  updated_by     INTEGER REFERENCES users(uID) CHECK ((updated_at IS NULL) = (updated_by IS NULL)),
+  cancelled_at   TEXT,
+  cancelled_by   INTEGER REFERENCES users(uID) CHECK ((cancelled_at IS NULL) = (cancelled_by IS NULL)),
+  cancel_reason  TEXT CHECK (cancel_reason IS NULL OR (cancelled_at IS NOT NULL AND length(trim(cancel_reason)) > 0)),
   UNIQUE (bID, tsID)                               -- needed as target of the composite FK below
 ) STRICT;
  
@@ -114,7 +121,17 @@ CREATE TABLE hike_waypoints (
   name      TEXT    NOT NULL,
   PRIMARY KEY (hID, position)
 ) STRICT;
- 
+
+-- People of the party of a hike, in order (MH-23, MH-260). The list may be partial: hikes.party_size
+-- can be larger than the number of rows. NULL party_size and no rows => party unknown.
+CREATE TABLE hike_participants (
+  hID       INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
+  position  INTEGER NOT NULL CHECK (position > 0),
+  name      TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+  phone     TEXT    CHECK (phone IS NULL OR length(trim(phone)) > 0),
+  PRIMARY KEY (hID, position)
+) STRICT;
+
 -- Prevents assigning a table more seats than it has.
 CREATE TRIGGER booking_tables_capacity_ins
 BEFORE INSERT ON booking_tables
@@ -156,14 +173,6 @@ CREATE INDEX idx_hikes_user         ON hikes(uID);
 -- Only hikes not yet closed, ordered by expected return (MH-21).
 CREATE INDEX idx_hikes_active       ON hikes(expected_return) WHERE returned_at IS NULL;
 
-CREATE TABLE IF NOT EXISTS hike_participants (
-  hID INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
-  position INTEGER NOT NULL CHECK (position > 0),
-  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-  phone TEXT,
-  PRIMARY KEY (hID, position)
-) STRICT;
-
 CREATE TABLE IF NOT EXISTS overdue_alerts (
   alert_id INTEGER PRIMARY KEY,
   hID INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
@@ -187,10 +196,29 @@ CREATE TABLE IF NOT EXISTS overdue_alert_acknowledgements (
 CREATE INDEX IF NOT EXISTS idx_alerts_delivery
   ON overdue_alerts(email_state, next_attempt_at);
 
-  CREATE TABLE hike_party_members (
-  hID       INTEGER NOT NULL REFERENCES hikes(hID) ON DELETE CASCADE,
-  position  INTEGER NOT NULL CHECK (position > 0),
-  name      TEXT NOT NULL CHECK (length(trim(name)) > 0),
-  phone     TEXT CHECK (phone IS NULL OR length(trim(phone)) > 0),
-  PRIMARY KEY (hID, position)
+-- MH-24. Install before starting the updated backend. No historical pop-ups.
+CREATE TABLE IF NOT EXISTS hike_resolutions (
+  resolution_id INTEGER PRIMARY KEY,
+  hID INTEGER NOT NULL UNIQUE REFERENCES hikes(hID) ON DELETE CASCADE,
+  email_state TEXT NOT NULL DEFAULT 'pending'
+    CHECK (email_state IN ('pending','sending','sent','failed','cancelled')),
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  next_attempt_at TEXT, claimed_at TEXT, sent_at TEXT, last_error TEXT
 ) STRICT;
+CREATE TABLE IF NOT EXISTS hike_resolution_acks (
+  resolution_id INTEGER NOT NULL REFERENCES hike_resolutions(resolution_id) ON DELETE CASCADE,
+  uID INTEGER NOT NULL REFERENCES users(uID) ON DELETE CASCADE,
+  PRIMARY KEY (resolution_id, uID)
+) STRICT;
+
+-- Create one durable event in the same transaction as the first safe return.
+CREATE TRIGGER IF NOT EXISTS record_safe_return
+AFTER UPDATE OF returned_at ON hikes
+WHEN OLD.returned_at IS NULL AND NEW.returned_at IS NOT NULL
+  AND NEW.returned_at >= NEW.departure_time
+  AND EXISTS (SELECT 1 FROM overdue_alerts WHERE hID = NEW.hID)
+BEGIN
+  INSERT INTO hike_resolutions(hID) VALUES (NEW.hID) ON CONFLICT(hID) DO NOTHING;
+  UPDATE overdue_alerts SET email_state = 'cancelled', next_attempt_at = NULL
+    WHERE hID = NEW.hID AND email_state IN ('pending', 'failed');
+END;

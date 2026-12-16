@@ -1,4 +1,4 @@
-import { partyInput } from './partyInput.js';
+import { partyInput, partySizeInput } from './partyInput.js';
 import { ValidationError } from '../errors.js';
 import { slotTime } from './time.js';
 import { onlyKeys } from './validation.js';
@@ -46,17 +46,9 @@ export function hikeInput(body, now = Date.now()) {
   });
 
   const participants = partyInput(body.participants);
-  if (body.party_size !== undefined &&
-      (!Number.isInteger(body.party_size) || body.party_size < 1 || body.party_size > 100)) {
-    throw new ValidationError('party_size must be an integer between 1 and 100');
-  }
-  if (body.party_size !== undefined && participants && body.party_size < participants.length) {
-    throw new ValidationError('party_size cannot be smaller than the number of participants');
-  }
-
   return {
     participants,
-    party_size: body.party_size ?? participants?.length,
+    party_size: partySizeInput(body.party_size, participants) ?? undefined,
     destination,
     route,
     departure_time: body.departure_time,

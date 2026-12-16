@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 export function createApp(db, { bookingRouter, staffBookingRouter, hikeRouter, mail } = {}) {
   const app = express();
+  app.locals.mail = mail;
   const origin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
     throw new Error('SESSION_SECRET must contain at least 32 characters');

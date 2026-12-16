@@ -1,6 +1,7 @@
 // MH-10 Define menus — integration tests (HTTP API + in-memory SQLite)
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
+import { createSlotDao } from '../../dao/slotDao.js';
 import { createTestContext, freezeTime, addHiker, addEmployee, addSlot, loginAs } from '../helpers/app.js';
 
 let ctx, elena, marco, lunch, dinner;
@@ -173,5 +174,62 @@ describe('GET /api/timeslots/menus/recent (reuse previous menus)', () => {
 
   it('is reserved to employees: a hiker gets 403', async () => {
     expect((await recent('2026-12-06 00:00', marco)).status).toBe(403);
+  });
+});
+
+describe('DELETE /api/timeslots/:id/menu', () => {
+  const remove = (tsID, agent = elena) => agent.delete(`/api/timeslots/${tsID}/menu`);
+
+  it('deletes the menu of a future slot and leaves the other slots unchanged', async () => {
+    await publish(lunch, 'Polenta');
+    await publish(dinner, 'Polenta');
+    expect((await remove(lunch)).status).toBe(204);
+    expect(menuRows()).toEqual([{ tsID: dinner, menu: 'Polenta' }]);
+  });
+
+  it('answers 204 for a future slot without a menu', async () => {
+    expect((await remove(lunch)).status).toBe(204);
+  });
+
+  it('returns 404 for an unknown slot and 400 for an invalid id', async () => {
+    expect((await remove(999)).status).toBe(404);
+    expect((await remove('abc')).status).toBe(400);
+  });
+
+  it('is reserved to employees', async () => {
+    await publish(lunch, 'Polenta');
+    expect((await remove(lunch, marco)).status).toBe(403);
+    expect((await remove(lunch, request(ctx.app))).status).toBe(401);
+    expect(menuRows()).toHaveLength(1);
+  });
+});
+
+describe('Menus of slots that have started', () => {
+  beforeEach(async () => {
+    await publish(lunch, 'Polenta');
+  });
+
+  it('the menu can be changed until the slot starts', async () => {
+    vi.setSystemTime(new Date('2026-12-05T10:59:00Z')); // 11:59 Europe/Rome
+    elena = await loginAs(ctx, 'elena@hut.it');
+    expect((await publish(lunch, 'Risotto')).status).toBe(200);
+  });
+
+  it('from the start of the slot the menu can be neither changed nor deleted', async () => {
+    vi.setSystemTime(new Date('2026-12-05T11:00:00Z')); // 12:00 Europe/Rome
+    elena = await loginAs(ctx, 'elena@hut.it');
+    const changed = await publish(lunch, 'Risotto');
+    expect(changed.status).toBe(409);
+    expect(changed.body.error.message).toBe('The meal slot has already started');
+    expect((await elena.delete(`/api/timeslots/${lunch}/menu`)).status).toBe(409);
+    expect(menuRows()).toEqual([{ tsID: lunch, menu: 'Polenta' }]);
+  });
+
+  it('a week with a started menu cannot be replaced', () => {
+    const slots = createSlotDao(ctx.db);
+    vi.setSystemTime(new Date('2026-12-05T11:00:00Z'));
+    expect(() => slots.deleteWeek('2026-11-30 00:00', '2026-12-07 00:00'))
+      .toThrow('Cannot replace a week with a started menu');
+    expect(menuRows()).toHaveLength(1);
   });
 });

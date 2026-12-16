@@ -61,8 +61,18 @@ INSERT INTO bookings (bID, tsID, uID, contact_name, contact_phone, n_people, cre
   (1, 1, 2,    'Marco Bianchi', '3332220000', 8, NULL),  -- web, over several tables (MH-01)
   (2, 1, 3,    'Sara Verdi',    NULL,         3, NULL),  -- partially occupied table (MH-04)
   (3, 1, NULL, 'Rossi Group',  '3335550000', 2, 1),      -- temporary hiker (MH-07)
-  (4, 2, 4,    'Luca Neri',     '3334440000', 4, 1),     -- entered by an employee for a registered profile
   (5, 3, 2,    'Marco Bianchi', '3332220000', 6, NULL);
+
+-- Bookings with a history, at fixed times before their meal (UTC, like created_at).
+-- 4: entered by an employee for a registered profile, then changed by the staff (MH-13).
+-- 6: cancelled by the staff (MH-15). It keeps its requirements, so the hiker still sees it
+--    (MH-14), but it holds no table: lunch on 2 November stays all free.
+INSERT INTO bookings (bID, tsID, uID, contact_name, contact_phone, n_people, created_by, created_at,
+                      updated_at, updated_by, cancelled_at, cancelled_by, cancel_reason) VALUES
+  (4, 2, 4, 'Luca Neri',     '3334440000', 4, 1,    '2026-10-22 09:30:00',
+   '2026-10-29 16:45:00', 1, NULL, NULL, NULL),
+  (6, 4, 2, 'Marco Bianchi', '3332220000', 3, NULL, '2026-10-20 18:10:00',
+   NULL, NULL, '2026-10-30 08:20:00', 1, 'Requested by phone: the group changed its route');
 
 INSERT INTO booking_tables (bID, tsID, table_no, seats) VALUES
   (1, 1, 4, 6), (1, 1, 1, 2),
@@ -75,4 +85,5 @@ INSERT INTO booking_tables (bID, tsID, table_no, seats) VALUES
 INSERT INTO booking_requirements (bID, n_people, description, allergy) VALUES
   (1, 2,    'Vegetarian',               0),
   (5, 1,    'Coeliac disease, no cross-contamination', 1),
-  (5, NULL, 'No pork',     0);
+  (5, NULL, 'No pork',     0),
+  (6, 1,    'Nut allergy', 1);

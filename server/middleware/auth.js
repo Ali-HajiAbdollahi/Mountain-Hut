@@ -1,3 +1,4 @@
+import { isStaff } from '../domain/staffRoles.js';
 import { AuthenticationError, ForbiddenError, PasswordChangeRequiredError } from '../errors.js';
 
 export function loadUser(userDao) {
@@ -34,7 +35,10 @@ export function requireLogin(req,res,next) {
 export function requireRole(role) {
   return (req,res,next)=>{
     if (!req.user) return next(new AuthenticationError('Login required'));
-    if (req.user.role !== role) return next(new ForbiddenError('Operation not allowed'));
+    const allowed = role === 'employee' ? isStaff(req.user) : req.user.role === role;
+    if (!allowed) return next(new ForbiddenError('Operation not allowed'));
     next();
   };
 }
+
+export const requireWarden = requireRole('warden');
