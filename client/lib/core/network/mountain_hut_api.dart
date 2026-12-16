@@ -402,6 +402,27 @@ class MountainHutApi {
       query: {'date': date, 'status': 'active'},
     );
 
+  /// The reservations of a day for the warden. Without [status] the server
+  /// returns active and cancelled ones.
+  Future<List<Map<String, dynamic>>> listStaffBookingsByStatus({
+    required String date,
+    String? status,
+  }) {
+    final query = {'date': date};
+    if (status != null) query['status'] = status;
+    return _list(ApiEndpoints.staffBookings, query: query);
+  }
+
+  /// Warden only. A blank [reason] is not sent, as the server refuses it.
+  Future<Map<String, dynamic>> cancelStaffBooking(int id, {String? reason}) {
+    final trimmed = reason?.trim();
+    return _object(
+      'POST',
+      ApiEndpoints.staffBookingCancel(id),
+      body: {if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed},
+    );
+  }
+
     Future<Map<String, dynamic>> registerHike(
       Map<String, dynamic> hike,
     ) async {

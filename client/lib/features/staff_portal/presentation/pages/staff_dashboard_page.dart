@@ -11,11 +11,13 @@ class StaffDashboardPage extends StatelessWidget {
   const StaffDashboardPage({
     required this.authRepository,
     required this.api,
+    this.isWarden = false,
     super.key,
   });
 
   final AuthRepository authRepository;
   final MountainHutApi api;
+  final bool isWarden;
 
   @override
   Widget build(BuildContext context) {
@@ -33,28 +35,37 @@ class StaffDashboardPage extends StatelessWidget {
                 AppNavigation.occupancyDashboard(
                   authRepository: authRepository,
                   api: api,
+                  isWarden: isWarden,
                 ),
               ),
             ),
           ],
         ),
-        body: StaffPortalBody(api: api),
+        body: StaffPortalBody(api: api, isWarden: isWarden),
         bottomNavigationBar: AppBottomNavigation(
-          role: AppNavigationRole.employee,
+          role: isWarden
+              ? AppNavigationRole.warden
+              : AppNavigationRole.employee,
           selectedTab: AppNavigationTab.staffPortal,
           onActiveHikes: () =>
               AppNavigation.navigatorKey.currentState?.pushReplacement(
                 AppNavigation.activeHikes(
                   authRepository: authRepository,
                   api: api,
+                  isWarden: isWarden,
                 ),
               ),
           onAccount: () =>
               AppNavigation.navigatorKey.currentState?.pushReplacement(
-                AppNavigation.staffAccount(
-                  authRepository: authRepository,
-                  api: api,
-                ),
+                isWarden
+                    ? AppNavigation.wardenAccount(
+                        authRepository: authRepository,
+                        api: api,
+                      )
+                    : AppNavigation.staffAccount(
+                        authRepository: authRepository,
+                        api: api,
+                      ),
               ),
         ),
       ),

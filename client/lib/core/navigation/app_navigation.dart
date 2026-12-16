@@ -134,6 +134,9 @@ class AppNavigation {
       authRepository: authRepository,
       api: api,
       isWarden: true,
+      onStaffPortal: () => navigatorKey.currentState?.pushReplacement(
+        staffPortal(authRepository: authRepository, api: api, isWarden: true),
+      ),
       onActiveHikes: () => navigatorKey.currentState?.pushReplacement(
         activeHikes(authRepository: authRepository, api: api, isWarden: true),
       ),
@@ -162,16 +165,22 @@ class AppNavigation {
   }
 
   /// Dining area of the employees ("Dining" in the bottom navigation):
-  /// slots, tables, menus and bookings.
+  /// slots, tables, menus and bookings. A warden ([isWarden]) can also cancel
+  /// reservations (MH-15).
   static Route<void> staffPortal({
     required AuthRepository authRepository,
     required MountainHutApi api,
+    bool isWarden = false,
   }) {
     return PageRouteBuilder<void>(
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (context, animation, secondaryAnimation) =>
-          StaffDashboardPage(authRepository: authRepository, api: api),
+          StaffDashboardPage(
+            authRepository: authRepository,
+            api: api,
+            isWarden: isWarden,
+          ),
     );
   }
 
@@ -218,12 +227,17 @@ class AppNavigation {
   static Route<void> occupancyDashboard({
     required AuthRepository authRepository,
     required MountainHutApi api,
+    bool isWarden = false,
   }) {
     return PageRouteBuilder<void>(
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (context, animation, secondaryAnimation) =>
-          OccupancyDashboardPage(authRepository: authRepository, api: api),
+          OccupancyDashboardPage(
+            authRepository: authRepository,
+            api: api,
+            isWarden: isWarden,
+          ),
     );
   }
 }

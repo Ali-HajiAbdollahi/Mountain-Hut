@@ -92,8 +92,14 @@ class AppBottomNavigation extends StatelessWidget {
           onAccount,
         ),
       ],
-      // Wardens: only the active hikes and the account.
+      // Wardens: the same areas as the employees.
       AppNavigationRole.warden => [
+        _Item(
+          Icons.restaurant,
+          'Dining',
+          AppNavigationTab.staffPortal,
+          onStaffPortal,
+        ),
         _Item(
           Icons.hiking,
           'Active Hikes',

@@ -9,8 +9,8 @@ import '../widgets/overdue_alert_controller.dart';
 import '../widgets/overdue_hikers_list.dart';
 
 /// The hikes area of the staff (MH-21), reached from its own button in the
-/// bottom navigation, apart from the Dining area. A warden ([isWarden]) gets a
-/// portal of only this page and the account, plus the emergency details.
+/// bottom navigation, apart from the Dining area. A warden ([isWarden]) also
+/// gets the emergency details of overdue hikes.
 class ActiveHikesPage extends StatelessWidget {
   const ActiveHikesPage({
     required this.authRepository,
@@ -25,7 +25,11 @@ class ActiveHikesPage extends StatelessWidget {
 
   void _openStaffPortal() =>
       AppNavigation.navigatorKey.currentState?.pushReplacement(
-        AppNavigation.staffPortal(authRepository: authRepository, api: api),
+        AppNavigation.staffPortal(
+          authRepository: authRepository,
+          api: api,
+          isWarden: isWarden,
+        ),
       );
 
   void _openAccount() =>
@@ -64,7 +68,7 @@ class ActiveHikesPage extends StatelessWidget {
               ? AppNavigationRole.warden
               : AppNavigationRole.employee,
           selectedTab: AppNavigationTab.activeHikes,
-          onStaffPortal: isWarden ? null : _openStaffPortal,
+          onStaffPortal: _openStaffPortal,
           onAccount: _openAccount,
         ),
       ),

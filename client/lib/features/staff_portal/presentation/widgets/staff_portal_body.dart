@@ -10,9 +10,10 @@ import 'staff_bookings_section.dart';
 enum _StaffTab { capacity, booking, reservations }
 
 class StaffPortalBody extends StatefulWidget {
-  const StaffPortalBody({required this.api, super.key});
+  const StaffPortalBody({required this.api, this.isWarden = false, super.key});
 
   final MountainHutApi api;
+  final bool isWarden;
 
   @override
   State<StaffPortalBody> createState() => _StaffPortalBodyState();
@@ -20,6 +21,19 @@ class StaffPortalBody extends StatefulWidget {
 
 class _StaffPortalBodyState extends State<StaffPortalBody> {
   _StaffTab _tab = _StaffTab.capacity;
+
+  // Bumped after a reservation changed, so that the free seats shown by the
+  // other tabs are loaded again when they are opened.
+  bool _seatsStale = false;
+  int _seatsVersion = 0;
+
+  void _select(_StaffTab tab) => setState(() {
+    if (_seatsStale && tab != _StaffTab.reservations) {
+      _seatsStale = false;
+      _seatsVersion++;
+    }
+    _tab = tab;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +51,7 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
                     icon: Icons.event_note,
                     label: 'Planning',
                     selected: _tab == _StaffTab.capacity,
-                    onTap: () => setState(() => _tab = _StaffTab.capacity),
+                    onTap: () => _select(_StaffTab.capacity),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -46,7 +60,7 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
                     icon: Icons.phone_in_talk,
                     label: 'Phone / Walk-in Booking',
                     selected: _tab == _StaffTab.booking,
-                    onTap: () => setState(() => _tab = _StaffTab.booking),
+                    onTap: () => _select(_StaffTab.booking),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -55,7 +69,7 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
                     icon: Icons.edit_calendar_outlined,
                     label: 'Reservations',
                     selected: _tab == _StaffTab.reservations,
-                    onTap: () => setState(() => _tab = _StaffTab.reservations),
+                    onTap: () => _select(_StaffTab.reservations),
                   ),
                 ),
               ],
@@ -66,11 +80,21 @@ class _StaffPortalBodyState extends State<StaffPortalBody> {
           child: IndexedStack(
             index: _tab.index,
             children: [
-              SlotCapacitySection(api: widget.api),
-              WalkInBookingSection(api: widget.api),
+              SlotCapacitySection(
+                key: ValueKey('capacity-$_seatsVersion'),
+                api: widget.api,
+              ),
+              WalkInBookingSection(
+                key: ValueKey('walk-in-$_seatsVersion'),
+                api: widget.api,
+              ),
               // Built when opened, so that the list is always up to date.
               if (_tab == _StaffTab.reservations)
-                StaffBookingsSection(api: widget.api)
+                StaffBookingsSection(
+                  api: widget.api,
+                  isWarden: widget.isWarden,
+                  onChanged: () => _seatsStale = true,
+                )
               else
                 const SizedBox.shrink(),
             ],
