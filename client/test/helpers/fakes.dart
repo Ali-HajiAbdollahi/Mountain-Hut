@@ -59,6 +59,12 @@ class FakeApi extends Fake implements MountainHutApi {
   Map<int, Map<String, dynamic>> hikeDetailsById = {};
   Object? hikeDetailsError;
 
+  Map<String, dynamic> slotDetails = {'tables': <Map<String, dynamic>>[]};
+  Object? slotDetailsError;
+  List<Map<String, dynamic>> staffBookings = [];
+  Object? staffBookingsError;
+  Object? updateStaffBookingError;
+
   Iterable<Call> called(String method) => calls.where((c) => c.method == method);
 
   @override
@@ -171,6 +177,33 @@ class FakeApi extends Fake implements MountainHutApi {
         {'hiker': hiker, 'slotId': slotId, 'people': people, 'requirements': requirements}));
     if (staffBookingError != null) throw staffBookingError!;
     return staffBookingResponse;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getSlot(int id) async {
+    calls.add(Call('getSlot', {'id': id}));
+    if (slotDetailsError != null) throw slotDetailsError!;
+    return slotDetails;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listStaffBookings({required String date}) async {
+    calls.add(Call('listStaffBookings', {'date': date}));
+    if (staffBookingsError != null) throw staffBookingsError!;
+    return [...staffBookings];
+  }
+
+  @override
+  Future<Map<String, dynamic>> updateStaffBooking(
+    int id, {
+    int? people,
+    List<Map<String, dynamic>>? requirements,
+    List<Map<String, dynamic>>? tables,
+  }) async {
+    calls.add(Call('updateStaffBooking',
+        {'id': id, 'people': people, 'requirements': requirements, 'tables': tables}));
+    if (updateStaffBookingError != null) throw updateStaffBookingError!;
+    return {'booking': {}, 'notification': updateNotification};
   }
 
   @override

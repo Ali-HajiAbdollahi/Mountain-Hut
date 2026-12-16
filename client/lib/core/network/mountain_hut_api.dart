@@ -376,6 +376,32 @@ class MountainHutApi {
         'requirements': requirementsPayload(requirements),
       });
 
+    /// Only the given fields are changed. Without [tables], a new party size
+    /// is seated automatically by the server.
+    Future<Map<String, dynamic>> updateStaffBooking(
+      int id, {
+      int? people,
+      List<Map<String, dynamic>>? requirements,
+      List<Map<String, dynamic>>? tables,
+    }) => _object(
+      'PATCH',
+      ApiEndpoints.staffBooking(id),
+      body: {
+        'n_people': ?people,
+        'requirements': ?(requirements == null
+            ? null
+            : requirementsPayload(requirements)),
+        'tables': ?tables,
+      },
+    );
+
+    Future<List<Map<String, dynamic>>> listStaffBookings({
+      required String date,
+    }) => _list(
+      ApiEndpoints.staffBookings,
+      query: {'date': date, 'status': 'active'},
+    );
+
     Future<Map<String, dynamic>> registerHike(
       Map<String, dynamic> hike,
     ) async {
