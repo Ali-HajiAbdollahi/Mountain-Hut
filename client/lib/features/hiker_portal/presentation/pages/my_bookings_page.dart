@@ -10,6 +10,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../widgets/cancel_booking_modal.dart';
 import '../widgets/modify_reservation_modal.dart';
+import '../widgets/booking_status_badge.dart';
+import '../../../booking/presentation/widgets/email_changes_notice.dart';
 
 class MyBookingsPage extends StatefulWidget {
   const MyBookingsPage({required this.api, this.authRepository, super.key});
@@ -270,6 +272,8 @@ class _BookingCard extends StatelessWidget {
   final VoidCallback onModify;
   final VoidCallback onCancel;
 
+  bool get _cancelled => bookingStateOf(booking) == BookingState.cancelled;
+
   String get _reference => '#${booking['reference'] ?? 'MH-${booking['bID']}'}';
 
   String _time(Object? value) {
@@ -283,6 +287,8 @@ class _BookingCard extends StatelessWidget {
   }
 
   String get _tables {
+    // The server releases the seats when the staff cancels a booking.
+    if (_cancelled) return 'Table released';
     final values = booking['tables'];
     if (values is! List) return 'Table assignment pending';
     final numbers =
@@ -315,7 +321,8 @@ class _BookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final end = _bookingEnd(booking);
-    final canCancel = end != null && end.isAfter(DateTime.now());
+    final cancelled = _cancelled;
+    final canCancel = !cancelled && end != null && end.isAfter(DateTime.now());
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
@@ -332,7 +339,7 @@ class _BookingCard extends StatelessWidget {
                   'REF  $_reference',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
-                const _StatusBadge(),
+                BookingStatusBadge(booking: booking),
               ],
             ),
             const SizedBox(height: AppConstants.spacingMd),
@@ -374,27 +381,39 @@ class _BookingCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppConstants.spacingSm),
-            if (modifiable) ...[
-              _BookingPolicyBox(until: _modifiableUntil(booking['start_time'])),
+            // MH-232: who changed or cancelled the booking, and when.
+            if (bookingStateOf(booking) != BookingState.confirmed) ...[
+              BookingChangeNote(booking: booking),
               const SizedBox(height: AppConstants.spacingSm),
-              FilledButton.icon(
-                onPressed: onModify,
-                icon: const Icon(Icons.edit_calendar_outlined),
-                label: const Text('EDIT / CHANGE BOOKING'),
-              ),
-            ] else
-              // The 48-hour rule is explained on hover (or tap) instead of
-              // with extra labels on the card.
-              Tooltip(
-                message:
-                    'Bookings can be changed up to 48 hours before the slot.',
-                triggerMode: TooltipTriggerMode.tap,
-                child: FilledButton.icon(
-                  onPressed: null,
-                  icon: const Icon(Icons.lock_outline),
-                  label: const Text('MODIFICATION LOCKED'),
+            ],
+            // MH-230: a cancelled booking has nothing left to notify.
+            if (!cancelled) ...[
+              const EmailChangesNotice(compact: true),
+              const SizedBox(height: AppConstants.spacingSm),
+              if (modifiable) ...[
+                _BookingPolicyBox(
+                  until: _modifiableUntil(booking['start_time']),
                 ),
-              ),
+                const SizedBox(height: AppConstants.spacingSm),
+                FilledButton.icon(
+                  onPressed: onModify,
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  label: const Text('EDIT / CHANGE BOOKING'),
+                ),
+              ] else
+                // The 48-hour rule is explained on hover (or tap) instead of
+                // with extra labels on the card.
+                Tooltip(
+                  message:
+                      'Bookings can be changed up to 48 hours before the slot.',
+                  triggerMode: TooltipTriggerMode.tap,
+                  child: FilledButton.icon(
+                    onPressed: null,
+                    icon: const Icon(Icons.lock_outline),
+                    label: const Text('MODIFICATION LOCKED'),
+                  ),
+                ),
+            ],
             if (canCancel) ...[
               const SizedBox(height: AppConstants.spacingSm),
               OutlinedButton.icon(
@@ -405,7 +424,7 @@ class _BookingCard extends StatelessWidget {
                   foregroundColor: AppColors.danger,
                 ),
               ),
-            ] else if (end == null) ...[
+            ] else if (!cancelled && end == null) ...[
               const SizedBox(height: AppConstants.spacingSm),
               const Text('Cancellation unavailable: invalid booking end time.'),
             ],
@@ -457,26 +476,6 @@ String _modifiableUntil(Object? value) {
   return '${until.year}-$month-$day, '
       '${until.hour.toString().padLeft(2, '0')}:'
       '${until.minute.toString().padLeft(2, '0')}';
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.successBadge,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: const Text(
-        '● Confirmed',
-        style: TextStyle(
-          color: AppColors.tertiary,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
 }
 
 class _DetailBox extends StatelessWidget {
