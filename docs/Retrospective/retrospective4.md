@@ -32,7 +32,7 @@ TEMPLATE FOR RETROSPECTIVE (Team 05)
 
   - Total hours estimated: 3h 05m
   - Total hours spent: 3h 00m
-  - Nr of automated unit test cases: 731 in total (backend 523, frontend 208), of which 113 added in this sprint (backend 79, frontend 34)
+  - Nr of automated unit test cases: 731 in total (backend 523, frontend 208), of which 125 added in this sprint (backend 91, frontend 34)
   - Coverage:
 
     - Backend: 97.6% unit + integration
