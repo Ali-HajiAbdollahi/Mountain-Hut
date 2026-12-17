@@ -196,11 +196,11 @@ The whole system (Node.js backend, Flutter web app and SQLite database) runs in 
 ### 1. Requirements
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) or Docker Engine (Linux), installed and running ("Engine running" in Docker Desktop).
-- The file `secrets.env`, which contains the session secret (`SESSION_SECRET`).
+- The file `secrets.env`, which contains the session secret (`SESSION_SECRET`). It is delivered separately, in `Team05-secrets.zip`, which is in the "Elaborati" section of student s359752.
 
 ### 2. Start the system
 
-1. Extract `secrets.env` from `Team05-secrets.zip` into any folder.
+1. Download `Team05-secrets.zip` from the "Elaborati" section of s359752 and extract `secrets.env` into any folder.
 2. Open a terminal **in that folder.**
 3. If you have already run Release 1, remove its container, which has the same name (its data is kept): `docker rm -f mountain-hut`.
 4. Download and start the container:
