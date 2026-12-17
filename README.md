@@ -116,7 +116,7 @@ sqlite3 database/mountain_hut.db < database/migrations/021_hike_resolutions.sql 
 sqlite3 database/mountain_hut.db < database/migrations/022_user_emergency_contact.sql  # hiker notes and emergency contact (MH-25)
 ```
 
-A migration that has already been applied stops with an error (for example `duplicate column name`) and changes nothing. A fresh database created with `init.sh` already has the latest schema and needs no migration. The same scripts apply to the database of the Docker volume.
+A migration that has already been applied stops with an error (for example `duplicate column name`) and changes nothing. A fresh database created with `init.sh` already has the latest schema and needs no migration. The Docker container of Release 2 uses a new volume and needs no migration.
 
 ### 3. Frontend installation
 
@@ -186,11 +186,11 @@ After a change to the code, press `R` in the terminal and reload the page.
 
 The `API_BASE_URL` build-time variable specifies the backend API endpoint. The backend's `CLIENT_ORIGIN` configuration must correspond to the address used by the frontend.
 
-## Running with Docker (Release 1)
+## Running with Docker (Release 2)
 
 The whole system (Node.js backend, Flutter web app and SQLite database) runs in a single container.
 
-- Docker image: [`nicolecaldarazzo/mountain-hut:release1`](https://hub.docker.com/r/nicolecaldarazzo/mountain-hut)
+- Docker image: [`nicolecaldarazzo/mountain-hut:release2`](https://hub.docker.com/r/nicolecaldarazzo/mountain-hut)
 - Source code: [github.com/Ali-HajiAbdollahi/Mountain-Hut](https://github.com/Ali-HajiAbdollahi/Mountain-Hut)
 
 ### 1. Requirements
@@ -202,19 +202,32 @@ The whole system (Node.js backend, Flutter web app and SQLite database) runs in 
 
 1. Extract `secrets.env` from `Team05-secrets.zip` into any folder.
 2. Open a terminal **in that folder.**
-3. Download and start the container:
+3. If you have already run Release 1, remove its container, which has the same name (its data is kept): `docker rm -f mountain-hut`.
+4. Download and start the container:
 
 ```bash
-docker pull nicolecaldarazzo/mountain-hut:release1
-docker run --name mountain-hut -p 3001:3001 -p 8025:8025 --env-file secrets.env -v mountainhut-data:/data nicolecaldarazzo/mountain-hut:release1
+docker pull nicolecaldarazzo/mountain-hut:release2
+docker run --name mountain-hut -p 3001:3001 -p 8025:8025 --env-file secrets.env -v mountainhut-data-r2:/data nicolecaldarazzo/mountain-hut:release2
 ```
 
-4. Wait for `API listening on port 3001`, then open **http://localhost:3001** in the browser.
-5. The emails sent by the system (booking confirmation, booking change, password reset) are collected by [Mailpit](https://mailpit.axllent.org/), included in the container: open **http://localhost:8025** to read them.
+5. Wait for `API listening on port 3001`, then open **http://localhost:3001** in the browser.
+6. The emails sent by the system (booking confirmation, change and cancellation, password reset, overdue hikes) are collected by [Mailpit](https://mailpit.axllent.org/), included in the container: open **http://localhost:8025** to read them.
 
 If `secrets.env` is in another folder, pass its full path: `--env-file C:\path\to\secrets.env`.
 
-On the first start the database is created from `database/schema.sql` and `database/seed.sql`, with the test accounts listed in [Test Accounts and Sample Data](#test-accounts-and-sample-data) and three meal slots in the coming days: tomorrow lunch (12:00–13:00), tomorrow dinner (19:00–20:30) and lunch in three days. The data is kept in the Docker volume `mountainhut-data`.
+On the first start the database is created from `database/schema.sql` and `database/seed.sql`, with the test accounts listed in [Test Accounts and Sample Data](#test-accounts-and-sample-data) and three meal slots in the coming days: tomorrow lunch (12:00–13:00), tomorrow dinner (19:00–20:30) and lunch in three days. The data is kept in the Docker volume `mountainhut-data-r2`.
+
+The first start also adds sample reservations and hikes, to try the Sprint 4 stories at once:
+
+| Sample data                                                                                   | Where to see it                                                                                          |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Marco, lunch in three days, 4 people                                                          | As Elena or the warden: change it (MH-13); as Marco: read the email (MH-14), or change it up to 48 hours before the meal (MH-06) |
+| Marco, dinner tomorrow, 2 people                                                              | As the warden: cancel it (MH-15); then, as Marco, see it as cancelled and read the email (MH-14)         |
+| Rossi Group (temporary guest), lunch tomorrow, 6 people                                       | As Elena or the warden, in the reservations of the day                                                   |
+| Marco's hike to Rifugio Jervis, overdue by about two hours, with waypoints and a party of three | As the warden: overdue alert (MH-24) and emergency details, with Marco's notes and emergency contact (MH-25) |
+| Sara's hike to Monte Granero, in progress                                                     | As Elena or the warden, among the active hikes (MH-21)                                                   |
+
+These dates are computed when the database is created: before a demonstration, start from a clean database (see [Stop, restart, reset](#3-stop-restart-reset)).
 
 To use two accounts at the same time (e.g. Elena and Marco), use a normal window and a private/incognito window: in the same browser window, a new sign-in replaces the previous one.
 
@@ -224,7 +237,7 @@ To use two accounts at the same time (e.g. Elena and Marco), use a normal window
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Stop                           | `Ctrl+C` in the terminal, or `docker stop mountain-hut`                                                      |
 | Start again (the data is kept) | `docker start -a mountain-hut`                                                                                 |
-| Start from a clean database    | `docker rm -f mountain-hut`, then `docker volume rm mountainhut-data`, then the `docker run` command again |
+| Start from a clean database    | `docker rm -f mountain-hut`, then `docker volume rm mountainhut-data-r2`, then the `docker run` command again |
 
 ### 4. Options
 
@@ -236,11 +249,23 @@ To use two accounts at the same time (e.g. Elena and Marco), use a normal window
 From the repository root:
 
 ```bash
-docker build -t nicolecaldarazzo/mountain-hut:release1 .
-docker push nicolecaldarazzo/mountain-hut:release1
+docker build -t nicolecaldarazzo/mountain-hut:release2 .
+docker push nicolecaldarazzo/mountain-hut:release2
 ```
 
 The `Dockerfile` compiles the Flutter web app (`flutter build web --release --dart-define=API_BASE_URL=/api`) and serves it from the Node.js backend on the same port. On the first start, `server/scripts/start-docker-server.js` creates the database in the `/data` volume. The `.dockerignore` file keeps `.env` files, local databases, `node_modules` and build caches out of the image.
+
+### 6. Previous release (Release 1)
+
+The image of Release 1, with the stories of Sprints 1 and 2, is still available: [`nicolecaldarazzo/mountain-hut:release1`](https://hub.docker.com/r/nicolecaldarazzo/mountain-hut). It uses the same `secrets.env`, ports and options as Release 2, but its own volume, `mountainhut-data`:
+
+```bash
+docker rm -f mountain-hut
+docker pull nicolecaldarazzo/mountain-hut:release1
+docker run --name mountain-hut -p 3001:3001 -p 8025:8025 --env-file secrets.env -v mountainhut-data:/data nicolecaldarazzo/mountain-hut:release1
+```
+
+The two releases cannot run at the same time, because they use the same container name and ports. Do not start one release with the volume of the other: the database schema is different.
 
 ## Testing
 
@@ -393,7 +418,7 @@ The seed also contains sample data for the Sprint 4 stories:
 - Booking MH-4 (Luca, lunch on 1 November) was changed by Elena after it was made (MH-13).
 - Booking MH-6 (Marco, lunch on 2 November) was cancelled by the staff with a reason (MH-15): it holds no table, and Marco still sees it as cancelled (MH-14).
 
-All the seed slots are in the past. In the end-to-end backend, a hike that is already overdue can be created for any account with `curl -X POST http://localhost:3002/overdue-hikes -H 'content-type: application/json' -d '{"email":"marco@mail.it","destination":"Rifugio Jervis","minutesLate":150}'`.
+All the seed slots are in the past; the Docker container adds future slots, reservations and hikes on its first start (see [Running with Docker](#running-with-docker-release-2)). In the end-to-end backend, a hike that is already overdue can be created for any account with `curl -X POST http://localhost:3002/overdue-hikes -H 'content-type: application/json' -d '{"email":"marco@mail.it","destination":"Rifugio Jervis","minutesLate":150}'`.
 
 Luca's profile represents a hiker registered by an employee without an initial password. This profile cannot be used to log in until the account credentials are configured through the application's supported registration process.
 
