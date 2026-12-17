@@ -20,9 +20,8 @@ for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true
 const db = new DatabaseSync(file);
 db.exec(fs.readFileSync(path.join(databaseDir, 'schema.sql'), 'utf8'));
 db.exec('PRAGMA foreign_keys = ON');
+// The seed includes the warden account (warden@hut.it) used by the MH-15 and MH-25 tests.
 db.exec(fs.readFileSync(path.join(databaseDir, 'seed.sql'), 'utf8'));
-db.exec(`INSERT INTO users (name, email, phone, role, password, salt)
-  SELECT 'Walter Warden', 'warden@hut.it', '3331110001', 'warden', password, salt FROM users WHERE uID = 1`);
 db.close();
 
 process.env.DB_PATH = file;

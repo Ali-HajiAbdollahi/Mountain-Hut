@@ -45,6 +45,35 @@ void main() {
     });
   });
 
+  group('MountainHutApi.register', () {
+    Future<Object?> sent({String? notes, String? contactName, String? contactPhone}) async {
+      final (:api, :requests) = apiWith((_) => jsonResponse({'uID': 2}, 201));
+      await api.register(
+        name: 'Marco Bianchi', email: 'marco@mail.it', phone: '3332220000', password: 'password123',
+        notes: notes, emergencyContactName: contactName, emergencyContactPhone: contactPhone,
+      );
+      return requests.single.json;
+    }
+
+    const required = {
+      'name': 'Marco Bianchi', 'email': 'marco@mail.it', 'phone': '3332220000', 'password': 'password123',
+    };
+
+    test('sends the notes and the emergency contact', () async {
+      expect(await sent(notes: ' Mountain guide ', contactName: 'Giulia', contactPhone: '3339990000'), {
+        ...required,
+        'notes': 'Mountain guide',
+        'emergency_contact_name': 'Giulia',
+        'emergency_contact_phone': '3339990000',
+      });
+    });
+
+    test('leaves them out when they are missing or blank', () async {
+      expect(await sent(), required);
+      expect(await sent(notes: ' ', contactName: '', contactPhone: ' '), required);
+    });
+  });
+
   group('EmergencyDetails', () {
     test('reads the route, the party and the contact of the hiker', () {
       final details = EmergencyDetails.fromJson(_emergency());
@@ -57,6 +86,18 @@ void main() {
         (2, 'Marco Bianchi', 'marco@mail.it', '3332220000'),
       );
       expect(details.partySize, 3);
+    });
+
+    test('reads the notes and the emergency contact, when given', () {
+      final json = _emergency();
+      final details = EmergencyDetails.fromJson({
+        ...json,
+        'hiker': {...json['hiker'] as Map<String, dynamic>, 'notes': 'Mountain guide'},
+        'emergency_contact': {'name': 'Giulia Bianchi', 'phone': '3339990000'},
+      });
+      expect(details.hiker.notes, 'Mountain guide');
+      expect((details.emergencyContact?.name, details.emergencyContact?.phone), ('Giulia Bianchi', '3339990000'));
+      expect(EmergencyDetails.fromJson(json).emergencyContact, isNull);
     });
 
     test('keeps waypoints and participants in their order', () {

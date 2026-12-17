@@ -88,11 +88,36 @@ void main() {
     }
   });
 
+  testWidgets('MH-25: the emergency contact given at registration reaches the warden', (tester) async {
+    final hiker = (email: uniqueEmail(), name: 'Luca ${Random().nextInt(1 << 20)}');
+    await launchApp(tester);
+    await tap(tester, find.text('Log In'));
+    await tap(tester, find.text('Register as New Hiker'));
+    await type(tester, fieldWithHint('Elena Rostova'), hiker.name);
+    await type(tester, fieldWithHint('elena.rostova@alps.org'), hiker.email);
+    await type(tester, fieldWithHint('+43 664 1234567'), '+39 333 2222222');
+    await type(tester, fieldWithHint('e.g. Registered mountain guide'), 'Allergic to penicillin');
+    await type(tester, fieldWithHint('Anna Rostova'), 'Giulia Contact');
+    await type(tester, fieldWithHint('+43 664 7654321'), '+39 333 9990000');
+    await type(tester, fieldWithHint('••••••••••••'), password);
+    await tap(tester, find.text('Create Account'));
+    await waitFor(tester, find.text('My Bookings'));
+
+    hikeId = await overdueHike(hiker, {});
+    await openDetails(tester);
+
+    await waitFor(tester, inSection('contact', hiker.name));
+    expect(inSection('contact', 'Allergic to penicillin'), findsOneWidget);
+    expect(inSection('person', 'Giulia Contact'), findsOneWidget);
+    expect(inSection('person', '+39 333 9990000'), findsOneWidget);
+  });
+
   testWidgets('MH-25: the warden sees which information the hiker did not give', (tester) async {
     hikeId = await overdueHike(marco, {'destination': 'Lost Col'});
     await openDetails(tester);
 
     await waitFor(tester, inSection('route', 'Lost Col'));
+    expect(inSection('person', 'No emergency contact provided'), findsOneWidget);
     expect(inSection('route', 'No waypoints recorded'), findsOneWidget);
     expect(inSection('party', 'Not specified'), findsOneWidget);
     expect(inSection('party', 'No additional participants listed'), findsOneWidget);

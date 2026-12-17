@@ -573,7 +573,7 @@ class _SlotMenuConfigurationCardState extends State<SlotMenuConfigurationCard> {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: bold ? FontWeight.bold : FontWeight.normal,
               fontStyle: italic ? FontStyle.italic : FontStyle.normal,
             ),

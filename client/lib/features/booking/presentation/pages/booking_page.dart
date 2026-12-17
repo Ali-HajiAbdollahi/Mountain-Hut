@@ -303,14 +303,16 @@ class _AllocationValue extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppColors.textSecondary,
-                letterSpacing: 0.6,
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
-            const Spacer(),
             Icon(icon, size: 14, color: AppColors.textSecondary),
           ],
         ),

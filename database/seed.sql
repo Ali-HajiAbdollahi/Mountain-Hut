@@ -4,7 +4,15 @@ INSERT INTO users (uID, name, email, phone, role, password, salt) VALUES
   (2, 'Marco Bianchi',  'marco@mail.it', '3332220000', 'hiker',    'feb18a5cb2902701b3e36036e92807f626ec0d564e17474cf30b78af47098479da16c1214b76cab22329ed808a25937685ba75fc74513e6ad0eaa086ab0c8c78', '55d6160ebd3eb77b1b6d6bd221108476'),
   (3, 'Sara Verdi',     'sara@mail.it',  NULL,         'hiker',    '90cfad47ef45c9bfa5c2efb500e77453aa309202bfa2bdd57c095a5f8cf688cec227c5d16f4e8bf359ffcdf5ba7e486deb12fb92e722b90df64d8804af43cd21', 'cd233747eaacff2b957b8605642461bf'),
   -- profile created by an employee : no password, cannot log in yet
-  (4, 'Luca Neri',      'luca@mail.it',  '3334440000', 'hiker',    NULL,        NULL);
+  (4, 'Luca Neri',      'luca@mail.it',  '3334440000', 'hiker',    NULL,        NULL),
+  -- the warden: can do everything an employee does, cancel reservations (MH-15) and open the
+  -- emergency details of an overdue hike (MH-25)
+  (5, 'Walter Warden',  'warden@hut.it', '3331110001', 'warden',   '115a518dee6878560432f9e59688a704e12937496d3b097130cbfe408dd4c02ff4b8f16d935b8536e2a640a578b39ecf73a5e331a484e25af901a4bd69290f98', '492debbe54761ed01a1a0b6d15dd6490');
+
+-- Optional details given at registration: Marco has notes and an emergency contact (MH-25).
+UPDATE users SET notes = 'Registered mountain guide',
+  emergency_contact_name = 'Giulia Bianchi', emergency_contact_phone = '3339990000'
+WHERE uID = 2;
 
 -- Lunch in two consecutive slots (MH-02), dinner with a different layout, an empty day.
 INSERT INTO timeslots (tsID, start_time, end_time) VALUES

@@ -108,7 +108,7 @@ class _Header extends StatelessWidget {
                 count > 99 ? '99+' : '$count',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),

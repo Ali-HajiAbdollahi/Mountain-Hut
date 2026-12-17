@@ -7,6 +7,7 @@ class EmergencyDetails {
     required this.departureTime,
     required this.expectedReturn,
     required this.hiker,
+    this.emergencyContact,
     required this.waypoints,
     required this.partySize,
     required this.participants,
@@ -20,6 +21,11 @@ class EmergencyDetails {
       departureTime: json['departure_time'] as String,
       expectedReturn: json['expected_return'] as String,
       hiker: EmergencyHiker.fromJson(json['hiker'] as Map<String, dynamic>),
+      emergencyContact: json['emergency_contact'] == null
+          ? null
+          : EmergencyContact.fromJson(
+              json['emergency_contact'] as Map<String, dynamic>,
+            ),
       waypoints: _ordered(json['waypoints'], EmergencyWaypoint.fromJson),
       partySize: (json['party_size'] as num?)?.toInt(),
       participants: _ordered(
@@ -35,6 +41,9 @@ class EmergencyDetails {
   final String departureTime;
   final String expectedReturn;
   final EmergencyHiker hiker;
+
+  /// The optional emergency contact of the hiker (MH-25); null when none was given.
+  final EmergencyContact? emergencyContact;
   final List<EmergencyWaypoint> waypoints;
   final int? partySize;
   final List<EmergencyParticipant> participants;
@@ -46,6 +55,7 @@ class EmergencyHiker {
     required this.name,
     required this.email,
     required this.phone,
+    this.notes,
   });
 
   factory EmergencyHiker.fromJson(Map<String, dynamic> json) {
@@ -54,6 +64,7 @@ class EmergencyHiker {
       name: json['name'] as String,
       email: json['email'] as String,
       phone: json['phone'] as String?,
+      notes: json['notes'] as String?,
     );
   }
 
@@ -61,6 +72,24 @@ class EmergencyHiker {
   final String name;
   final String email;
   final String? phone;
+
+  /// Notes given at registration, e.g. "Registered mountain guide".
+  final String? notes;
+}
+
+/// The person to call for the hiker (MH-25): name and phone are always both present.
+class EmergencyContact {
+  const EmergencyContact({required this.name, required this.phone});
+
+  factory EmergencyContact.fromJson(Map<String, dynamic> json) {
+    return EmergencyContact(
+      name: json['name'] as String,
+      phone: json['phone'] as String,
+    );
+  }
+
+  final String name;
+  final String phone;
 }
 
 class EmergencyWaypoint implements _Positioned {

@@ -13,7 +13,14 @@ CREATE TABLE users (
   password  TEXT,                      -- hash; NULL = profile created by an employee (MH-07), login not yet enabled
   salt      TEXT,
   -- 1 = account created by an employee with a random password: it must be changed at the next login (MH-07)
-  must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1))
+  must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1)),
+  -- Optional hiker details given at registration (context: "Hiker Information"), e.g. "registered
+  -- mountain guide". The emergency contact is shown to the warden for an overdue hike (MH-25):
+  -- name and phone are given together or not at all.
+  notes                    TEXT CHECK (notes IS NULL OR length(trim(notes)) > 0),
+  emergency_contact_name   TEXT CHECK (emergency_contact_name IS NULL OR length(trim(emergency_contact_name)) > 0),
+  emergency_contact_phone  TEXT CHECK (emergency_contact_phone IS NULL OR length(trim(emergency_contact_phone)) > 0),
+  CHECK ((emergency_contact_name IS NULL) = (emergency_contact_phone IS NULL))
 ) STRICT;
 
 -- Password recovery by email (MH-07). Only the SHA-256 of the token is stored; a token is valid

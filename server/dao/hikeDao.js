@@ -56,7 +56,8 @@ export function createHikeDao(db) {
   const partySizeOfHike = db.prepare('SELECT party_size FROM hikes WHERE hID = ?');
   // MH-74: the hike together with the contacts of the hiker who registered it.
   const hikeWithHiker = db.prepare(`
-    SELECT h.*, u.name AS hiker_name, u.email AS hiker_email, u.phone AS hiker_phone
+    SELECT h.*, u.name AS hiker_name, u.email AS hiker_email, u.phone AS hiker_phone,
+      u.notes AS hiker_notes, u.emergency_contact_name, u.emergency_contact_phone
     FROM hikes AS h
     JOIN users AS u ON u.uID = h.uID
     WHERE h.hID = ?
@@ -134,15 +135,20 @@ export function createHikeDao(db) {
 
     // MH-74: what the warden passes on to the rescue services about hike hID. The hike with its
     // route and times, the contacts of the hiker who registered it (hiker: uID, name, email,
-    // phone, which may be null), the waypoints in order and the party, as in find(). It does not
+    // phone and notes, which may be null), their emergency contact ({name, phone} or null),
+    // the waypoints in order and the party, as in find(). It does not
     // check whether the hike is overdue. undefined for an unknown hike.
     emergencyDetails(hID) {
       const row = hikeWithHiker.get(hID);
       if (!row) return undefined;
-      const { hiker_name, hiker_email, hiker_phone, ...hike } = row;
+      const { hiker_name, hiker_email, hiker_phone, hiker_notes,
+        emergency_contact_name, emergency_contact_phone, ...hike } = row;
       return {
         ...hike,
-        hiker: { uID: hike.uID, name: hiker_name, email: hiker_email, phone: hiker_phone },
+        hiker: { uID: hike.uID, name: hiker_name, email: hiker_email, phone: hiker_phone, notes: hiker_notes },
+        // MH-25: the optional emergency contact of the hiker who registered the hike, or null
+        emergency_contact: emergency_contact_name === null ? null
+          : { name: emergency_contact_name, phone: emergency_contact_phone },
         waypoints: waypointsForHike.all(hID),
         ...party(hID),
       };

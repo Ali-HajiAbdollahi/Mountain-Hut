@@ -67,7 +67,7 @@ class OccupancySlotCard extends StatelessWidget {
                   child: Text(
                     _statusLabel,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: _statusColor,
                     ),

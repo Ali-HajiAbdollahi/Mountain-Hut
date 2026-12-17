@@ -374,7 +374,7 @@ class _BookingCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       _requirements,
-                      style: const TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: 13),
                     ),
                   ),
                 ],
@@ -456,7 +456,7 @@ class _BookingPolicyBox extends StatelessWidget {
           Expanded(
             child: Text(
               'Modifiable until $until (more than 48h before slot)',
-              style: const TextStyle(fontSize: 11, color: AppColors.primary),
+              style: const TextStyle(fontSize: 12, color: AppColors.primary),
             ),
           ),
         ],
@@ -501,13 +501,13 @@ class _DetailBox extends StatelessWidget {
             children: [
               Icon(icon, size: 14, color: AppColors.primary),
               const SizedBox(width: 4),
-              Text(label, style: const TextStyle(fontSize: 11)),
+              Text(label, style: const TextStyle(fontSize: 12)),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -530,7 +530,7 @@ class _PolicyNotice extends StatelessWidget {
           Expanded(
             child: Text(
               'Mountain Table Policy: Reservations can be modified up to 48 hours before your slot and cancelled until the slot ends.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13),
             ),
           ),
         ],

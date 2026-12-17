@@ -67,7 +67,7 @@ class BookingStatusBadge extends StatelessWidget {
         label,
         style: TextStyle(
           color: foreground,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -120,7 +120,7 @@ class BookingChangeNote extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: color,
                   ),
@@ -128,14 +128,14 @@ class BookingChangeNote extends StatelessWidget {
                 if (when != null)
                   Text(
                     '${cancelled ? 'Cancelled on' : 'Last updated'}: $when',
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 if (cancelled && reason.isNotEmpty)
-                  Text('Reason: $reason', style: const TextStyle(fontSize: 11)),
+                  Text('Reason: $reason', style: const TextStyle(fontSize: 12)),
                 if (!cancelled && byHut)
                   const Text(
                     'Party size and table above show the updated details.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: 12),
                   ),
               ],
             ),

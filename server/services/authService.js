@@ -28,6 +28,33 @@ const DUMMY_SALT = crypto.randomBytes(16).toString('hex');
 const publicUser = ({ uID, name, email, phone, role, must_change_password }) =>
   ({ uID, name, email, phone, role, must_change_password: must_change_password === 1 });
 
+// longest notes and emergency contact fields accepted at registration (MH-25)
+const MAX_NOTES_LENGTH = 500;
+const MAX_CONTACT_NAME_LENGTH = 200;
+const MAX_CONTACT_PHONE_LENGTH = 50;
+
+// Optional text: missing or blank -> null, otherwise trimmed and at most max characters.
+function optionalText(value, field, max) {
+  if (value == null) return null;
+  if (typeof value !== 'string') throw new ValidationError(`${field} must be a string`);
+  const text = value.trim();
+  if (text.length > max) throw new ValidationError(`${field} must be at most ${max} characters`);
+  return text || null;
+}
+
+// Notes and emergency contact of a hiker (MH-25), all optional. The emergency contact needs both
+// a name and a phone, or neither.
+function hikerDetails({ notes, emergency_contact_name, emergency_contact_phone }) {
+  const details = {
+    notes: optionalText(notes, 'notes', MAX_NOTES_LENGTH),
+    emergencyContactName: optionalText(emergency_contact_name, 'emergency_contact_name', MAX_CONTACT_NAME_LENGTH),
+    emergencyContactPhone: optionalText(emergency_contact_phone, 'emergency_contact_phone', MAX_CONTACT_PHONE_LENGTH),
+  };
+  if ((details.emergencyContactName === null) !== (details.emergencyContactPhone === null))
+    throw new ValidationError('The emergency contact needs both a name and a phone');
+  return details;
+}
+
 // password reset links stay valid for 24 hours
 const RESET_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PASSWORD_LENGTH = 128;
@@ -56,7 +83,8 @@ export function createAuthService(userDao) {
   return {
     // REGISTRATION: always creates a 'hiker' (employees are not self-registerable).
     // mustChangePassword is set for accounts created by an employee (MH-07).
-    register({ name, email, phone, password, mustChangePassword = false }) {
+    // notes, emergency_contact_name and emergency_contact_phone are optional (MH-25).
+    register({ name, email, phone, password, mustChangePassword = false, ...optional }) {
       // trim the name -> stays undefined if it was not provided
       name = name?.trim();
       // trim and lowercase the email -> the same address is always stored the same way
@@ -71,6 +99,8 @@ export function createAuthService(userDao) {
       // password must be a string of at least MIN_PASSWORD_LENGTH characters
       if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH)
         throw new ValidationError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+      // optional notes and emergency contact
+      const details = hikerDetails(optional);
 
       // A fresh random 16-byte salt for this user, as hex (32 characters)
       const salt = crypto.randomBytes(16).toString('hex');
@@ -80,6 +110,7 @@ export function createAuthService(userDao) {
         const uID = userDao.insert({
           // Role is fixed to 'hiker'; only the hash and the salt are stored, never the password
           name, email, phone, role: 'hiker', password: hashPassword(password, salt), salt, mustChangePassword,
+          ...details,
         });
         // read the row back and return it without password and salt
         return publicUser(userDao.findById(uID));

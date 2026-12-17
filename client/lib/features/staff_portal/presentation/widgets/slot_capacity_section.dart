@@ -804,7 +804,7 @@ class _SlotCapacitySectionState extends State<SlotCapacitySection> {
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: AppColors.primary,
         ),
@@ -1229,7 +1229,7 @@ class _CopyWeeksDialogState extends State<_CopyWeeksDialog> {
       child: Text(
         '${day.day}',
         style: TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           color: inMonth ? color : color.withValues(alpha: 0.45),
           fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
           decoration: isToday ? TextDecoration.underline : null,
@@ -1272,7 +1272,7 @@ class _CopyWeeksDialogState extends State<_CopyWeeksDialog> {
           for (final week in weeks)
             Text(
               '• ${_weekLabel(week)}: ${_failures[week]}',
-              style: const TextStyle(color: AppColors.danger, fontSize: 12),
+              style: const TextStyle(color: AppColors.danger, fontSize: 13),
             ),
         ],
       ),

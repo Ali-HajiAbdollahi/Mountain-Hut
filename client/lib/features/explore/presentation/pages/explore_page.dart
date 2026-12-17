@@ -1054,7 +1054,7 @@ class _TableAllocationCard extends StatelessWidget {
                     '$seats Seats',
                     style: const TextStyle(
                       color: AppColors.surface,
-                      fontSize: 10,
+                      fontSize: 12,
                     ),
                   ),
                 ),
@@ -1172,7 +1172,7 @@ class _SectionLabel extends StatelessWidget {
           text,
           style: const TextStyle(
             color: AppColors.textSecondary,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
         ),

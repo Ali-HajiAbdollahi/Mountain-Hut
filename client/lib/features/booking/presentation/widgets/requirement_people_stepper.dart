@@ -24,7 +24,7 @@ class RequirementPeopleStepper extends StatelessWidget {
     return Row(
       children: [
         const Expanded(
-          child: Text('People affected', style: TextStyle(fontSize: 12)),
+          child: Text('People affected', style: TextStyle(fontSize: 13)),
         ),
         IconButton(
           tooltip: 'Fewer people affected',
@@ -40,7 +40,7 @@ class RequirementPeopleStepper extends StatelessWidget {
             current == null ? 'Not specified' : '$current of $maxPeople',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: current == null ? AppColors.textSecondary : AppColors.text,
             ),
