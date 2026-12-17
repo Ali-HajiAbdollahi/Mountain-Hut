@@ -34,6 +34,7 @@ class ApiEndpoints {
   static const String staffHikers = '/staff/hikers';
   static const String staffBookings = '/staff/bookings';
   static String staffBooking(int id) => '$staffBookings/$id';
+  static String staffBookingCancel(int id) => '$staffBookings/$id/cancel';
   static const String hikes = '/hikes';
   static const String activeHikes = '$hikes/active';
   static const String myHikes = '$hikes/mine';
@@ -41,7 +42,7 @@ class ApiEndpoints {
   static String hike(int id) => '$hikes/$id';
   static String hikeCompletion(int id) => '$hikes/$id/complete';
   static String hikeEmergency(int id) => '$hikes/$id/emergency';
-  
+
   static const String occupancy = '/occupancy';
   static const String hikeAlerts = '$hikes/alerts';
   static String hikeAlertAck(int id) => '$hikes/alerts/$id/ack';

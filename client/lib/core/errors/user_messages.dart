@@ -35,4 +35,20 @@ class UserMessages {
   static const String reservationsLoadFailed =
       "We couldn't load the reservations. Please try again.";
   static const String hikeNotFound = 'Hike not found.';
+  static const String reservationCancelled = 'Reservation cancelled.';
+  static const String reservationCancelledEmailSent =
+      'Reservation cancelled. The hiker has been notified by email.';
+  static const String reservationCancelledEmailFailed =
+      'Reservation cancelled, but the email to the hiker could not be sent.';
+  static const String reservationCancelFailed =
+      "We couldn't cancel this reservation. Please try again.";
+  static const String reservationAlreadyCancelled =
+      'This reservation was already cancelled.';
+  static const String noReservations = 'No reservations on this day.';
+  static const String noActiveReservations =
+      'No active reservations on this day.';
+  static const String noCancelledReservations =
+      'No cancelled reservations on this day.';
+  static const String noReservationsMatch =
+      'No reservations match your search.';
 }

@@ -13,11 +13,13 @@ class OccupancyDashboardPage extends StatefulWidget {
   const OccupancyDashboardPage({
     required this.authRepository,
     required this.api,
+    this.isWarden = false,
     super.key,
   });
 
   final AuthRepository authRepository;
   final MountainHutApi api;
+  final bool isWarden;
 
   @override
   State<OccupancyDashboardPage> createState() => _OccupancyDashboardPageState();
@@ -225,7 +227,9 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
           ],
         ),
         bottomNavigationBar: AppBottomNavigation(
-          role: AppNavigationRole.employee,
+          role: widget.isWarden
+              ? AppNavigationRole.warden
+              : AppNavigationRole.employee,
           selectedTab: AppNavigationTab.staffPortal,
           onStaffPortal: () => Navigator.of(context).maybePop(),
           onActiveHikes: () =>
@@ -233,14 +237,20 @@ class _OccupancyDashboardPageState extends State<OccupancyDashboardPage> {
                 AppNavigation.activeHikes(
                   authRepository: widget.authRepository,
                   api: widget.api,
+                  isWarden: widget.isWarden,
                 ),
               ),
           onAccount: () =>
               AppNavigation.navigatorKey.currentState?.pushReplacement(
-                AppNavigation.staffAccount(
-                  authRepository: widget.authRepository,
-                  api: widget.api,
-                ),
+                widget.isWarden
+                    ? AppNavigation.wardenAccount(
+                        authRepository: widget.authRepository,
+                        api: widget.api,
+                      )
+                    : AppNavigation.staffAccount(
+                        authRepository: widget.authRepository,
+                        api: widget.api,
+                      ),
               ),
         ),
       ),
