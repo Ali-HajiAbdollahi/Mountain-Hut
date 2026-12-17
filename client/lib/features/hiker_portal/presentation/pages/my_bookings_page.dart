@@ -10,7 +10,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../widgets/cancel_booking_modal.dart';
 import '../widgets/modify_reservation_modal.dart';
-import '../../../hike_registration/presentation/widgets/my_hikes_section.dart';
+import '../widgets/booking_status_badge.dart';
+import '../../../booking/presentation/widgets/email_changes_notice.dart';
 
 class MyBookingsPage extends StatefulWidget {
   const MyBookingsPage({required this.api, this.authRepository, super.key});
@@ -185,18 +186,6 @@ class _MyBookingsPageState extends State<MyBookingsPage>
                 : ListView(
                     padding: const EdgeInsets.all(AppConstants.spacingMd),
                     children: [
-                      Text(
-                        'My Reservations',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        'Manage your upcoming mountain hut dining bookings.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppConstants.spacingMd),
                       const _PolicyNotice(),
                       const SizedBox(height: AppConstants.spacingMd),
                       if (_bookings.isEmpty)
@@ -214,8 +203,6 @@ class _MyBookingsPageState extends State<MyBookingsPage>
                               onCancel: () => _cancel(booking),
                             ),
                           ),
-                      const SizedBox(height: AppConstants.spacingLg),
-                      MyHikesSection(api: widget.api),
                     ],
                   ),
           ),
@@ -285,6 +272,8 @@ class _BookingCard extends StatelessWidget {
   final VoidCallback onModify;
   final VoidCallback onCancel;
 
+  bool get _cancelled => bookingStateOf(booking) == BookingState.cancelled;
+
   String get _reference => '#${booking['reference'] ?? 'MH-${booking['bID']}'}';
 
   String _time(Object? value) {
@@ -298,6 +287,8 @@ class _BookingCard extends StatelessWidget {
   }
 
   String get _tables {
+    // The server releases the seats when the staff cancels a booking.
+    if (_cancelled) return 'Table released';
     final values = booking['tables'];
     if (values is! List) return 'Table assignment pending';
     final numbers =
@@ -330,7 +321,8 @@ class _BookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final end = _bookingEnd(booking);
-    final canCancel = end != null && end.isAfter(DateTime.now());
+    final cancelled = _cancelled;
+    final canCancel = !cancelled && end != null && end.isAfter(DateTime.now());
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
@@ -347,7 +339,7 @@ class _BookingCard extends StatelessWidget {
                   'REF  $_reference',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
-                _StatusBadge(modifiable: modifiable),
+                BookingStatusBadge(booking: booking),
               ],
             ),
             const SizedBox(height: AppConstants.spacingMd),
@@ -382,29 +374,45 @@ class _BookingCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       _requirements,
-                      style: const TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: 13),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppConstants.spacingSm),
-            if (modifiable) ...[
-              _BookingPolicyBox(until: _modifiableUntil(booking['start_time'])),
+            // MH-232: who changed or cancelled the booking, and when.
+            if (bookingStateOf(booking) != BookingState.confirmed) ...[
+              BookingChangeNote(booking: booking),
               const SizedBox(height: AppConstants.spacingSm),
-              FilledButton.icon(
-                onPressed: onModify,
-                icon: const Icon(Icons.edit_calendar_outlined),
-                label: const Text('EDIT / CHANGE BOOKING'),
-              ),
-            ] else ...[
-              const _LockedWarningBox(),
+            ],
+            // MH-230: a cancelled booking has nothing left to notify.
+            if (!cancelled) ...[
+              const EmailChangesNotice(compact: true),
               const SizedBox(height: AppConstants.spacingSm),
-              FilledButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.lock_outline),
-                label: const Text('MODIFICATION LOCKED'),
-              ),
+              if (modifiable) ...[
+                _BookingPolicyBox(
+                  until: _modifiableUntil(booking['start_time']),
+                ),
+                const SizedBox(height: AppConstants.spacingSm),
+                FilledButton.icon(
+                  onPressed: onModify,
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  label: const Text('EDIT / CHANGE BOOKING'),
+                ),
+              ] else
+                // The 48-hour rule is explained on hover (or tap) instead of
+                // with extra labels on the card.
+                Tooltip(
+                  message:
+                      'Bookings can be changed up to 48 hours before the slot.',
+                  triggerMode: TooltipTriggerMode.tap,
+                  child: FilledButton.icon(
+                    onPressed: null,
+                    icon: const Icon(Icons.lock_outline),
+                    label: const Text('MODIFICATION LOCKED'),
+                  ),
+                ),
             ],
             if (canCancel) ...[
               const SizedBox(height: AppConstants.spacingSm),
@@ -416,7 +424,7 @@ class _BookingCard extends StatelessWidget {
                   foregroundColor: AppColors.danger,
                 ),
               ),
-            ] else if (end == null) ...[
+            ] else if (!cancelled && end == null) ...[
               const SizedBox(height: AppConstants.spacingSm),
               const Text('Cancellation unavailable: invalid booking end time.'),
             ],
@@ -448,7 +456,7 @@ class _BookingPolicyBox extends StatelessWidget {
           Expanded(
             child: Text(
               'Modifiable until $until (more than 48h before slot)',
-              style: const TextStyle(fontSize: 11, color: AppColors.primary),
+              style: const TextStyle(fontSize: 12, color: AppColors.primary),
             ),
           ),
         ],
@@ -468,52 +476,6 @@ String _modifiableUntil(Object? value) {
   return '${until.year}-$month-$day, '
       '${until.hour.toString().padLeft(2, '0')}:'
       '${until.minute.toString().padLeft(2, '0')}';
-}
-
-class _LockedWarningBox extends StatelessWidget {
-  const _LockedWarningBox();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.errorSurface,
-      padding: const EdgeInsets.all(AppConstants.spacingSm),
-      child: const Row(
-        children: [
-          Icon(Icons.lock_person_outlined, color: AppColors.danger, size: 18),
-          SizedBox(width: AppConstants.spacingSm),
-          Expanded(
-            child: Text(
-              'Editing is locked: Changes must be made at least 48 hours in advance.',
-              style: TextStyle(fontSize: 11, color: AppColors.danger),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.modifiable});
-
-  final bool modifiable;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: modifiable ? AppColors.successBadge : AppColors.lightControl,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Text(
-        modifiable ? '● Confirmed' : '🔒 Editing locked',
-        style: TextStyle(
-          color: modifiable ? AppColors.tertiary : AppColors.textSecondary,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
 }
 
 class _DetailBox extends StatelessWidget {
@@ -539,13 +501,13 @@ class _DetailBox extends StatelessWidget {
             children: [
               Icon(icon, size: 14, color: AppColors.primary),
               const SizedBox(width: 4),
-              Text(label, style: const TextStyle(fontSize: 11)),
+              Text(label, style: const TextStyle(fontSize: 12)),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -568,7 +530,7 @@ class _PolicyNotice extends StatelessWidget {
           Expanded(
             child: Text(
               'Mountain Table Policy: Reservations can be modified up to 48 hours before your slot and cancelled until the slot ends.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13),
             ),
           ),
         ],

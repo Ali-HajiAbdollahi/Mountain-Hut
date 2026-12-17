@@ -222,7 +222,7 @@ class _ModifyReservationSheetState extends State<_ModifyReservationSheet> {
                       child: Text(
                         'MODIFY RESERVATION',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.8,
                           color: AppColors.textSecondary,
@@ -266,7 +266,7 @@ class _ModifyReservationSheetState extends State<_ModifyReservationSheet> {
                               'Eligible mountain dining calendar range',
                               style: TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 11,
+                                fontSize: 12,
                               ),
                             ),
                           ),
@@ -319,7 +319,7 @@ class _ModifyReservationSheetState extends State<_ModifyReservationSheet> {
                         const Text(
                           'Live Capacity verified for current group size',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: AppColors.tertiary,
                           ),
                         ),
@@ -332,7 +332,7 @@ class _ModifyReservationSheetState extends State<_ModifyReservationSheet> {
                               'Dynamic list',
                               style: TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 11,
+                                fontSize: 12,
                               ),
                             ),
                           ],
@@ -374,7 +374,7 @@ class _ModifyReservationSheetState extends State<_ModifyReservationSheet> {
                                         _requirements[index]['description']
                                                 ?.toString() ??
                                             '',
-                                        style: const TextStyle(fontSize: 12),
+                                        style: const TextStyle(fontSize: 13),
                                       ),
                                     ),
                                     IconButton(
@@ -431,7 +431,7 @@ class _ModifyReservationSheetState extends State<_ModifyReservationSheet> {
                                 ),
                           title: const Text(
                             'Kitchen Allergy Alert (High Priority)',
-                            style: TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: 13),
                           ),
                           controlAffinity: ListTileControlAffinity.leading,
                         ),

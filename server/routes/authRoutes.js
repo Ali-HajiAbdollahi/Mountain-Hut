@@ -20,7 +20,10 @@ export function createAuthRouter(auth, { mail, resetUrl = 'http://localhost:5173
     startSession(req,res,next,auth.login(req.body),200);
   });
   router.post('/users',(req,res,next)=>{
-    onlyKeys(req.body,['name','email','phone','password']);
+    // notes and the emergency contact are optional (MH-25): the service checks them
+    onlyKeys(req.body,['name','email','phone','password',
+      'notes','emergency_contact_name','emergency_contact_phone']);
+    // the mobile number is required for every hiker who registers
     for (const key of ['name','email','phone','password'])
       if (typeof req.body[key] !== 'string' || !req.body[key].trim())
         throw new ValidationError(`${key} is required and must be a string`);

@@ -20,12 +20,18 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String phone,
     required String password,
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
   }) async {
     return _api.register(
       name: name,
       email: email,
       phone: phone,
       password: password,
+      notes: notes,
+      emergencyContactName: emergencyContactName,
+      emergencyContactPhone: emergencyContactPhone,
     );
   }
 

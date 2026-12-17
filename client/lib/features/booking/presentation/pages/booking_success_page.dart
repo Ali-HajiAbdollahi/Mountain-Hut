@@ -6,6 +6,7 @@ import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/booking_allocation.dart';
 import '../widgets/email_notification_card.dart';
+import '../widgets/email_changes_notice.dart';
 
 class BookingSuccessPage extends StatelessWidget {
   const BookingSuccessPage({
@@ -103,6 +104,8 @@ class BookingSuccessPage extends StatelessWidget {
                 ),
                 const SizedBox(height: AppConstants.spacingMd),
                 const _InfoCard(),
+                const SizedBox(height: AppConstants.spacingMd),
+                const EmailChangesNotice(),
                 const SizedBox(height: AppConstants.spacingMd),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(

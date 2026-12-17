@@ -1,3 +1,4 @@
+import { partyInput, partySizeInput } from './partyInput.js';
 import { ValidationError } from '../errors.js';
 import { slotTime } from './time.js';
 import { onlyKeys } from './validation.js';
@@ -17,6 +18,8 @@ export function hikeInput(body, now = Date.now()) {
     'departure_time',
     'expected_return',
     'waypoints',
+    'participants',
+    'party_size',
   ]);
 
   const destination = requiredText(body.destination, 'destination');
@@ -42,7 +45,10 @@ export function hikeInput(body, now = Date.now()) {
     return { name: requiredText(point.name, 'waypoint name') };
   });
 
+  const participants = partyInput(body.participants);
   return {
+    participants,
+    party_size: partySizeInput(body.party_size, participants) ?? undefined,
     destination,
     route,
     departure_time: body.departure_time,

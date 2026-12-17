@@ -80,6 +80,9 @@ export function createSlotService(dao) {
       if (!menu) throw new NotFoundError('Slot not found');
       return menu;
     },
+    deleteMenu(id) {
+      if (!dao.deleteSlotMenu(id)) throw new NotFoundError('Slot not found');
+    },
     defineTables(id,body) {
       onlyKeys(body,['tables','copy_from_tsID']);
       return dao.atomic(()=>{

@@ -5,24 +5,32 @@ import '../../../../core/navigation/app_bottom_navigation.dart';
 import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/network/mountain_hut_api.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
+import '../../../staff_portal/presentation/widgets/overdue_alert_controller.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({
     required this.api,
     this.authRepository,
+    this.isWarden = false,
     this.onExplore,
     this.onBookings,
     this.onStaffPortal,
+    this.onActiveHikes,
     this.onLogout,
     super.key,
   });
 
   final MountainHutApi api;
   final AuthRepository? authRepository;
+
+  /// Known before the user is loaded, so the warden navigation shows at once.
+  final bool isWarden;
   final VoidCallback? onExplore;
   final VoidCallback? onBookings;
   final VoidCallback? onStaffPortal;
+  final VoidCallback? onActiveHikes;
   final VoidCallback? onLogout;
 
   @override
@@ -34,7 +42,27 @@ class _AccountPageState extends State<AccountPage> {
   bool _loading = true;
   String? _error;
 
-  bool get _isStaff => _user?['role'] == 'employee';
+  bool get _isWarden =>
+      widget.isWarden || UserRole.fromUser(_user)?.isWarden == true;
+  bool get _isStaff =>
+      _isWarden || UserRole.fromUser(_user)?.isEmployee == true;
+
+  AppNavigationRole get _navigationRole {
+    if (_isWarden) return AppNavigationRole.warden;
+    return _isStaff ? AppNavigationRole.employee : AppNavigationRole.hiker;
+  }
+
+  String get _title {
+    if (_isWarden) return 'WARDEN ACCOUNT';
+    return _isStaff ? 'STAFF ACCOUNT' : 'HIKER ACCOUNT';
+  }
+
+  String get _footer {
+    if (_isWarden) return 'MOUNTAIN HUT WARDEN PORTAL • V1.0';
+    return _isStaff
+        ? 'MOUNTAIN HUT STAFF PORTAL • V1.0'
+        : 'MOUNTAIN HUT RESERVATION SYSTEM • V1.0';
+  }
 
   @override
   void initState() {
@@ -64,6 +92,7 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _logout() async {
     try {
       await widget.api.logout();
+      OverdueAlerts.instance.reset();
       if (mounted) {
         if (widget.onLogout != null) {
           widget.onLogout!();
@@ -84,7 +113,7 @@ class _AccountPageState extends State<AccountPage> {
       backgroundColor: AppColors.pageBackground,
       appBar: AppBar(
         leading: const Icon(Icons.cabin_outlined, color: AppColors.primary),
-        title: Text(_isStaff ? 'STAFF ACCOUNT' : 'HIKER ACCOUNT'),
+        title: Text(_title),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -100,11 +129,19 @@ class _AccountPageState extends State<AccountPage> {
                   child: ListView(
                     padding: const EdgeInsets.all(AppConstants.spacingMd),
                     children: [
-                      _ProfileHeader(user: _user!, isStaff: _isStaff),
+                      _ProfileHeader(
+                        user: _user!,
+                        isStaff: _isStaff,
+                        isWarden: _isWarden,
+                      ),
                       const SizedBox(height: AppConstants.spacingLg),
-                      _RegistryInfo(user: _user!, isStaff: _isStaff),
+                      _RegistryInfo(
+                        user: _user!,
+                        isStaff: _isStaff,
+                        isWarden: _isWarden,
+                      ),
                       const SizedBox(height: AppConstants.spacingLg),
-                      _VerifiedCard(isStaff: _isStaff),
+                      _VerifiedCard(isStaff: _isStaff, isWarden: _isWarden),
                       const SizedBox(height: AppConstants.spacingLg),
                       FilledButton.icon(
                         onPressed: _logout,
@@ -117,13 +154,11 @@ class _AccountPageState extends State<AccountPage> {
                       ),
                       const SizedBox(height: AppConstants.spacingMd),
                       Text(
-                        _isStaff
-                            ? 'MOUNTAIN HUT STAFF PORTAL • V1.0'
-                            : 'MOUNTAIN HUT RESERVATION SYSTEM • V1.0',
+                        _footer,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 10,
+                          fontSize: 12,
                           letterSpacing: 1.2,
                         ),
                       ),
@@ -133,7 +168,7 @@ class _AccountPageState extends State<AccountPage> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: AppColors.disabled,
-                          fontSize: 10,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -142,21 +177,37 @@ class _AccountPageState extends State<AccountPage> {
               ),
             ),
       bottomNavigationBar: AppBottomNavigation(
-        role: _isStaff ? AppNavigationRole.employee : AppNavigationRole.hiker,
+        role: _navigationRole,
         selectedTab: AppNavigationTab.account,
         onExplore: widget.onExplore,
         onBookings: widget.onBookings,
         onStaffPortal: widget.onStaffPortal,
+        onActiveHikes: widget.onActiveHikes,
       ),
     );
   }
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.user, required this.isStaff});
+  const _ProfileHeader({
+    required this.user,
+    required this.isStaff,
+    required this.isWarden,
+  });
 
   final Map<String, dynamic> user;
   final bool isStaff;
+  final bool isWarden;
+
+  String get _badge {
+    if (isWarden) return 'HUT WARDEN';
+    return isStaff ? 'HUT STAFF' : 'REGISTERED HIKER';
+  }
+
+  String get _subtitle {
+    if (isWarden) return 'Mountain Warden Profile';
+    return isStaff ? 'Mountain Staff Profile' : 'Hiker Profile';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -218,9 +269,9 @@ class _ProfileHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isStaff ? 'HUT STAFF' : 'REGISTERED HIKER',
+                        _badge,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -228,7 +279,7 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  isStaff ? 'Mountain Staff Profile' : 'Hiker Profile',
+                  _subtitle,
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),
               ],
@@ -241,20 +292,26 @@ class _ProfileHeader extends StatelessWidget {
 }
 
 class _RegistryInfo extends StatelessWidget {
-  const _RegistryInfo({required this.user, required this.isStaff});
+  const _RegistryInfo({
+    required this.user,
+    required this.isStaff,
+    required this.isWarden,
+  });
 
   final Map<String, dynamic> user;
   final bool isStaff;
+  final bool isWarden;
+
+  String get _emailLabel {
+    if (isWarden) return 'Warden Email';
+    return isStaff ? 'Staff Email' : 'Registered Email';
+  }
 
   @override
   Widget build(BuildContext context) {
     final rows = <(IconData, String, String)>[
       (Icons.person_outline, 'Full Name', user['name']?.toString() ?? ''),
-      (
-        Icons.mail_outline,
-        isStaff ? 'Staff Email' : 'Registered Email',
-        user['email']?.toString() ?? '',
-      ),
+      (Icons.mail_outline, _emailLabel, user['email']?.toString() ?? ''),
       if (!isStaff)
         (
           Icons.phone_outlined,
@@ -265,16 +322,16 @@ class _RegistryInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        const Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: const [
+          children: [
             Text(
               'REGISTRY INFORMATION',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             Text(
               'Read-only',
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -324,7 +381,7 @@ class _InfoRow extends StatelessWidget {
               Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -338,9 +395,26 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _VerifiedCard extends StatelessWidget {
-  const _VerifiedCard({required this.isStaff});
+  const _VerifiedCard({required this.isStaff, required this.isWarden});
 
   final bool isStaff;
+  final bool isWarden;
+
+  String get _title {
+    if (isWarden) return 'Verified Hut Warden\n';
+    return isStaff
+        ? 'Verified Mountain Personnel\n'
+        : 'Verified Mountain Hiker\n';
+  }
+
+  String get _description {
+    if (isWarden) {
+      return 'Credentials authenticated via Swiss Mountain Club Directory.';
+    }
+    return isStaff
+        ? 'Credentials authenticated via Swiss Mountain Club Staff Directory. Registry modifications require hut warden clearance.'
+        : 'Profile authenticated for mountain reservations and hut safety registry.';
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -354,18 +428,14 @@ class _VerifiedCard extends StatelessWidget {
         Expanded(
           child: RichText(
             text: TextSpan(
-              style: const TextStyle(color: AppColors.text, fontSize: 12),
+              style: const TextStyle(color: AppColors.text, fontSize: 13),
               children: [
                 TextSpan(
-                  text: isStaff
-                      ? 'Verified Mountain Personnel\n'
-                      : 'Verified Mountain Hiker\n',
+                  text: _title,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 TextSpan(
-                  text: isStaff
-                      ? 'Credentials authenticated via Swiss Mountain Club Staff Directory. Registry modifications require hut warden clearance.'
-                      : 'Profile authenticated for mountain reservations and hut safety registry.',
+                  text: _description,
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),
               ],

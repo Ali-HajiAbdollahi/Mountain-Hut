@@ -1,3 +1,4 @@
+import { slotTime } from '../domain/time.js';
 import { ConflictError } from '../errors.js';
 import { transaction } from './transaction.js';
 
@@ -12,7 +13,32 @@ export function createSlotDao(db) {
   const insert = db.prepare('INSERT INTO timeslots(start_time,end_time) VALUES (?,?)');
   const insertTable = db.prepare('INSERT INTO slot_tables(tsID,table_no,seats) VALUES (?,?,?)');
   const menuForSlot = db.prepare('SELECT menu FROM slot_menus WHERE tsID = ?');
+  const occupancy = db.prepare(`
+    SELECT s.tsID, s.start_time, s.end_time,
+      COALESCE(c.total_capacity, 0) AS total_capacity,
+      COALESCE(b.booked_seats, 0) AS booked_seats,
+      COALESCE(c.total_capacity, 0) - COALESCE(b.booked_seats, 0) AS remaining_seats
+    FROM timeslots s
+    LEFT JOIN (SELECT tsID, SUM(seats) total_capacity FROM slot_tables GROUP BY tsID) c
+      ON c.tsID = s.tsID
+    LEFT JOIN (SELECT tsID, SUM(seats) booked_seats FROM booking_tables GROUP BY tsID) b
+      ON b.tsID = s.tsID
+    WHERE s.start_time >= ? AND s.start_time < ?
+    ORDER BY s.start_time, s.tsID
+  `);
+  function changeFutureMenu(id, action) {
+    return transaction(db, () => {
+      const row = slot.get(id);
+      if (!row) return null;
+      if (slotTime(row.start_time).toMillis() <= Date.now()) {
+        throw new ConflictError('The meal slot has already started');
+      }
+      return action();
+    });
+  }
+
   const dao = {
+    occupancyInRange: (from, to) => occupancy.all(from, to),
     atomic: action => transaction(db, action),
     find: id => slot.get(id),
     menu: id => menuForSlot.get(id)?.menu ?? null,
@@ -43,26 +69,50 @@ export function createSlotDao(db) {
         ORDER BY start_time DESC, tsID DESC LIMIT 20
       `).all(before);
     },
+    deleteSlotMenu(tsID) {
+      return changeFutureMenu(tsID, () => {
+        db.prepare('DELETE FROM slot_menus WHERE tsID = ?').run(tsID);
+        return true;
+      });
+    },
     saveSlotMenu(tsID, menu) {
-      return db.prepare(`
+      return changeFutureMenu(tsID, () => db.prepare(`
         INSERT INTO slot_menus (tsID, menu)
         SELECT tsID, ? FROM timeslots WHERE tsID = ?
         ON CONFLICT(tsID) DO UPDATE SET menu = excluded.menu
         RETURNING tsID, menu
-      `).get(menu, tsID) ?? null;
+      `).get(menu, tsID) ?? null);
     },
     insert(a,b) { return Number(insert.run(a,b).lastInsertRowid); },
     insertTables(id, rows) {
       for (const t of rows) insertTable.run(id,t.table_no,t.seats);
     },
 
+    // Only active bookings stop a week from being replaced: the ones cancelled by the staff
+    // (MH-15) are removed together with their slots by deleteWeek.
     targetHasBookings(from, to) {
       return Boolean(db.prepare(`
         SELECT 1 FROM bookings b JOIN timeslots s ON s.tsID = b.tsID
-        WHERE s.start_time >= ? AND s.start_time < ? LIMIT 1
+        WHERE s.start_time >= ? AND s.start_time < ? AND b.cancelled_at IS NULL LIMIT 1
       `).get(from, to));
     },
+    // Call it only once targetHasBookings has returned false. bookings.tsID has no ON DELETE
+    // CASCADE, so the cancelled bookings of the week are deleted first (their requirements
+    // go with them); they no longer hold any table.
     deleteWeek(from, to) {
+      // Weekly replacement must not erase a menu whose service has started.
+      const first = db.prepare(`
+        SELECT MIN(s.start_time) AS start_time FROM timeslots s
+        JOIN slot_menus m ON m.tsID = s.tsID
+        WHERE s.start_time >= ? AND s.start_time < ?
+      `).get(from, to);
+      if (first.start_time && slotTime(first.start_time).toMillis() <= Date.now()) {
+        throw new ConflictError('Cannot replace a week with a started menu');
+      }
+      db.prepare(`
+        DELETE FROM bookings WHERE cancelled_at IS NOT NULL AND tsID IN
+          (SELECT tsID FROM timeslots WHERE start_time >= ? AND start_time < ?)
+      `).run(from, to);
       return Number(db.prepare(
         'DELETE FROM timeslots WHERE start_time >= ? AND start_time < ?'
       ).run(from, to).changes);

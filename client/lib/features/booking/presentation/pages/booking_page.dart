@@ -115,9 +115,9 @@ class _BookingPageState extends State<BookingPage> {
             child: ListView(
               padding: const EdgeInsets.all(AppConstants.spacingMd),
               children: [
-                _SectionHeader(
+                const _SectionHeader(
                   title: 'CONFIRMED ALLOCATION',
-                  trailing: const _LockedLabel(),
+                  trailing: _LockedLabel(),
                 ),
                 const SizedBox(height: AppConstants.spacingSm),
                 _AllocationCard(allocation: widget.allocation),
@@ -303,14 +303,16 @@ class _AllocationValue extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppColors.textSecondary,
-                letterSpacing: 0.6,
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
-            const Spacer(),
             Icon(icon, size: 14, color: AppColors.textSecondary),
           ],
         ),

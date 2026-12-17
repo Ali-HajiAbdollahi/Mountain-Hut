@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../errors/user_messages.dart';
 import 'api_client.dart';
 import 'api_endpoints.dart';
 
@@ -70,7 +71,7 @@ class MountainHutApi {
         throw ApiException(
           response.statusCode,
           'INVALID_RESPONSE',
-          'The server returned an invalid response.',
+          UserMessages.invalidResponse,
         );
       }
 
@@ -83,19 +84,14 @@ class MountainHutApi {
               ? error['code']?.toString() ?? 'HTTP_ERROR'
               : 'HTTP_ERROR',
           error is Map
-              ? error['message']?.toString() ?? 'Request failed.'
-              : 'Request failed.',
+              ? error['message']?.toString() ?? UserMessages.generic
+              : UserMessages.generic,
         );
       }
 
       return data;
     } on TimeoutException {
-      throw const ApiException(
-        0,
-        'TIMEOUT',
-        'The request timed out. Check whether the operation succeeded '
-            'before trying again.',
-      );
+      throw const ApiException(0, 'TIMEOUT', UserMessages.timeout);
     }
   }
 
@@ -129,7 +125,7 @@ class MountainHutApi {
       throw const ApiException(
         200,
         'INVALID_RESPONSE',
-        'Expected a JSON object.',
+        UserMessages.invalidResponse,
       );
     }
 
@@ -146,7 +142,7 @@ class MountainHutApi {
       throw const ApiException(
         200,
         'INVALID_RESPONSE',
-        'Expected a JSON array of objects.',
+        UserMessages.invalidResponse,
       );
     }
 
@@ -161,15 +157,29 @@ class MountainHutApi {
     body: {'email': email, 'password': password},
   );
 
+  // notes and the emergency contact are optional (MH-25): blank values are left out.
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String phone,
     required String password,
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
   }) => _object(
     'POST',
     ApiEndpoints.users,
-    body: {'name': name, 'email': email, 'phone': phone, 'password': password},
+    body: {
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'password': password,
+      if (notes?.trim().isNotEmpty ?? false) 'notes': notes!.trim(),
+      if (emergencyContactName?.trim().isNotEmpty ?? false)
+        'emergency_contact_name': emergencyContactName!.trim(),
+      if (emergencyContactPhone?.trim().isNotEmpty ?? false)
+        'emergency_contact_phone': emergencyContactPhone!.trim(),
+    },
   );
 
   Future<Map<String, dynamic>> currentUser() =>
@@ -212,6 +222,9 @@ class MountainHutApi {
 
   Future<List<Map<String, dynamic>>> listActiveHikes() =>
       _list(ApiEndpoints.activeHikes);
+
+  Future<Map<String, dynamic>> hikeEmergencyDetails(int id) =>
+      _object('GET', ApiEndpoints.hikeEmergency(id));
 
   Future<Map<String, dynamic>> getSlot(int id) =>
       _object('GET', ApiEndpoints.timeslot(id));
@@ -274,7 +287,7 @@ class MountainHutApi {
       throw const ApiException(
         200,
         'INVALID_RESPONSE',
-        'Expected replicated slot IDs.',
+        UserMessages.invalidResponse,
       );
     }
     return slotIds.length;
@@ -355,7 +368,11 @@ class MountainHutApi {
       query: {'query': query},
     );
     if (data is! Map || data['hikers'] is! List) {
-      throw const ApiException(200, 'INVALID_RESPONSE', 'Expected hikers array.');
+      throw const ApiException(
+        200,
+        'INVALID_RESPONSE',
+        UserMessages.invalidResponse,
+      );
     }
     return (data['hikers'] as List).cast<Map<String, dynamic>>();
   }
@@ -373,6 +390,53 @@ class MountainHutApi {
         'requirements': requirementsPayload(requirements),
       });
 
+    /// Only the given fields are changed. Without [tables], a new party size
+    /// is seated automatically by the server.
+    Future<Map<String, dynamic>> updateStaffBooking(
+      int id, {
+      int? people,
+      List<Map<String, dynamic>>? requirements,
+      List<Map<String, dynamic>>? tables,
+    }) => _object(
+      'PATCH',
+      ApiEndpoints.staffBooking(id),
+      body: {
+        'n_people': ?people,
+        'requirements': ?(requirements == null
+            ? null
+            : requirementsPayload(requirements)),
+        'tables': ?tables,
+      },
+    );
+
+    Future<List<Map<String, dynamic>>> listStaffBookings({
+      required String date,
+    }) => _list(
+      ApiEndpoints.staffBookings,
+      query: {'date': date, 'status': 'active'},
+    );
+
+  /// The reservations of a day for the warden. Without [status] the server
+  /// returns active and cancelled ones.
+  Future<List<Map<String, dynamic>>> listStaffBookingsByStatus({
+    required String date,
+    String? status,
+  }) {
+    final query = {'date': date};
+    if (status != null) query['status'] = status;
+    return _list(ApiEndpoints.staffBookings, query: query);
+  }
+
+  /// Warden only. A blank [reason] is not sent, as the server refuses it.
+  Future<Map<String, dynamic>> cancelStaffBooking(int id, {String? reason}) {
+    final trimmed = reason?.trim();
+    return _object(
+      'POST',
+      ApiEndpoints.staffBookingCancel(id),
+      body: {if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed},
+    );
+  }
+
     Future<Map<String, dynamic>> registerHike(
       Map<String, dynamic> hike,
     ) async {
@@ -386,13 +450,69 @@ class MountainHutApi {
         throw const ApiException(
           200,
           'INVALID_RESPONSE',
-          'Expected registered hike object.',
+          UserMessages.invalidResponse,
         );
       }
 
       return response['hike'] as Map<String, dynamic>;
     }
 
+
+  Future<List<Map<String, dynamic>>> myOpenHikes() =>
+      _list(ApiEndpoints.myHikes);
+
+  Future<Map<String, dynamic>> hikeDetails(int id) async {
+    final response = await _object('GET', ApiEndpoints.hike(id));
+    final hike = response['hike'];
+
+    if (hike is! Map<String, dynamic>) {
+      throw const ApiException(
+        200,
+        'INVALID_RESPONSE',
+        UserMessages.invalidResponse,
+      );
+    }
+
+    return hike;
+  }
+
+  /// Marks the hike as completed (safe arrival, or cancellation before departure)
+  /// and returns the updated hike.
+  Future<Map<String, dynamic>> confirmSafeArrival(int id) async {
+    final response = await _object(
+      'POST',
+      ApiEndpoints.hikeCompletion(id),
+      body: {},
+    );
+    final hike = response['hike'];
+
+    if (hike is! Map<String, dynamic>) {
+      throw const ApiException(
+        200,
+        'INVALID_RESPONSE',
+        UserMessages.invalidResponse,
+      );
+    }
+
+    return hike;
+  }
+
+    Future<Map<String, dynamic>> occupancy(String date, {String period = 'day'}) =>
+      _object('GET', ApiEndpoints.occupancy,
+          query: {'date': date, 'period': period});
+
+  Future<List<Map<String, dynamic>>> hikeAlerts({int after = 0}) async {
+    final data = await _request('GET', ApiEndpoints.hikeAlerts,
+        query: {'after': after.toString()});
+    if (data is! Map || data['alerts'] is! List) {
+      throw const ApiException(200, 'INVALID_RESPONSE', 'Expected alerts array.');
+    }
+    return (data['alerts'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> acknowledgeHikeAlert(int id) async {
+    await _request('POST', ApiEndpoints.hikeAlertAck(id));
+  }
 
   void close() => _client.close();
 }

@@ -64,19 +64,19 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
               'ACTION REQUIRED • REF $reference',
               style: const TextStyle(
                 color: AppColors.danger,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: AppConstants.spacingXs),
-            Row(
+            const Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.warning_amber_rounded,
                   color: AppColors.danger,
                 ),
-                const SizedBox(width: AppConstants.spacingSm),
-                const Expanded(
+                SizedBox(width: AppConstants.spacingSm),
+                Expanded(
                   child: Text(
                     'Cancel Reservation?',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -87,12 +87,12 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
             const SizedBox(height: AppConstants.spacingMd),
             Text(
               'Are you sure you want to cancel your booking for $date?',
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: AppConstants.spacingMd),
             const Text(
               'This action cannot be undone and the assigned tables will be released.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: AppConstants.spacingMd),
             Container(
@@ -109,7 +109,7 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
                   Expanded(
                     child: Text(
                       'Cancellation is permitted until the slot ends.',
-                      style: TextStyle(fontSize: 11, color: AppColors.tertiary),
+                      style: TextStyle(fontSize: 12, color: AppColors.tertiary),
                     ),
                   ),
                 ],

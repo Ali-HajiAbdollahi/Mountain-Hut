@@ -27,6 +27,9 @@ class _AuthRepository implements AuthRepository {
     required String email,
     required String phone,
     required String password,
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
   }) => throw UnimplementedError();
 
   @override

@@ -4,11 +4,15 @@ abstract interface class AuthRepository {
     required String password,
   });
 
+  /// [notes] and the emergency contact are optional (MH-25): a blank value is not sent.
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String phone,
     required String password,
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
   });
 
   Future<Map<String, dynamic>> changePassword({

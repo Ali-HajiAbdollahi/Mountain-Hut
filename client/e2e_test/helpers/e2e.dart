@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const password = 'password123';
 const staffEmail = 'elena@hut.it'; // seeded employee
+const wardenEmail = 'warden@hut.it'; // in database/seed.sql
 
 final _random = Random();
 

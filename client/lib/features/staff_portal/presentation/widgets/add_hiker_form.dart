@@ -209,7 +209,7 @@ class _ModeButton extends StatelessWidget {
                   child: Text(
                     label,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: selected ? Colors.white : AppColors.text,
                     ),
@@ -224,7 +224,7 @@ class _ModeButton extends StatelessWidget {
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 color: selected ? Colors.white70 : AppColors.textSecondary,
               ),
             ),
