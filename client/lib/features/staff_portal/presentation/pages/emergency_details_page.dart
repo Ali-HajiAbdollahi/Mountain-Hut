@@ -100,6 +100,7 @@ class _EmergencyDetailsPageState extends State<EmergencyDetailsPage> {
             children: [
               _SummaryBanner(details: details),
               _ContactSection(hiker: details.hiker),
+              _EmergencyContactSection(contact: details.emergencyContact),
               _RouteSection(details: details),
               _PartySection(details: details),
             ],
@@ -210,7 +211,7 @@ class _Section extends StatelessWidget {
               title,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 0.8,
               ),
@@ -268,12 +269,37 @@ class _ContactSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Section(
       sectionKey: const ValueKey('emergency-contact-section'),
-      title: 'EMERGENCY CONTACT & LEAD HIKER',
+      title: 'LEAD HIKER',
       children: [
         _Field('Name', hiker.name),
         _Field('Phone', hiker.phone ?? 'Not provided'),
         _Field('Email', hiker.email),
+        if (hiker.notes != null) _Field('Notes', hiker.notes!),
       ],
+    );
+  }
+}
+
+/// The optional emergency contact the lead hiker gave at registration (MH-25).
+class _EmergencyContactSection extends StatelessWidget {
+  const _EmergencyContactSection({required this.contact});
+
+  final EmergencyContact? contact;
+
+  @override
+  Widget build(BuildContext context) {
+    final contact = this.contact;
+    return _Section(
+      sectionKey: const ValueKey('emergency-person-section'),
+      title: 'EMERGENCY CONTACT',
+      children: contact == null
+          ? const [
+              Text(
+                'No emergency contact provided',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ]
+          : [_Field('Name', contact.name), _Field('Phone', contact.phone)],
     );
   }
 }
@@ -348,7 +374,7 @@ class _PartySection extends StatelessWidget {
                     participant.phone ?? 'Phone not provided',
                     style: const TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 13,
+                      fontSize: 14,
                     ),
                   ),
                 ],

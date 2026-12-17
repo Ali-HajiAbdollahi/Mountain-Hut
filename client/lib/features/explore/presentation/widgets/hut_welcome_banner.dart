@@ -87,75 +87,122 @@ class HutWelcomeBanner extends StatelessWidget {
         );
         return Card(
           color: AppColors.surface,
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  info.name,
-                  style: theme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Pine forest at dusk: the name of the hut and where it stands.
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.primaryDark, AppColors.primary],
                   ),
                 ),
-                const SizedBox(height: AppConstants.spacingXs),
-                Wrap(
-                  spacing: AppConstants.spacingMd,
-                  runSpacing: AppConstants.spacingXs,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.spacingLg,
+                    AppConstants.spacingLg,
+                    AppConstants.spacingLg,
+                    AppConstants.spacingMd,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.landscape,
+                            color: AppColors.accent,
+                            size: AppConstants.iconSizeXl,
+                          ),
+                          const SizedBox(width: AppConstants.spacingCozy),
+                          Expanded(
+                            child: Text(
+                              info.name,
+                              style: theme.headlineMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppConstants.spacingSm),
+                      Wrap(
+                        spacing: AppConstants.spacingMd,
+                        runSpacing: AppConstants.spacingXs,
+                        children: [
+                          _HutFact(
+                            icon: Icons.terrain,
+                            text: info.elevation,
+                            iconColor: AppColors.sky,
+                            textColor: Colors.white,
+                          ),
+                          _HutFact(
+                            icon: Icons.location_on_outlined,
+                            text: info.locationName,
+                            iconColor: AppColors.sky,
+                            textColor: Colors.white,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppConstants.spacingLg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _HutFact(icon: Icons.terrain, text: info.elevation),
-                    _HutFact(
-                      icon: Icons.location_on_outlined,
-                      text: info.locationName,
+                    Text(
+                      info.description,
+                      style: theme.bodyMedium?.copyWith(height: 1.5),
+                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
+                    Wrap(
+                      spacing: AppConstants.spacingMd,
+                      runSpacing: AppConstants.spacingXs,
+                      children: [
+                        for (final amenity in info.amenities)
+                          _HutFact(
+                            icon: _amenityIcon(amenity.type),
+                            text: amenity.label,
+                            iconColor: AppColors.primary,
+                            textColor: AppColors.text,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppConstants.spacingSm),
+                    const Divider(),
+                    _HutDetails(
+                      icon: Icons.map_outlined,
+                      title: info.locationLabel,
+                      children: [
+                        Text(info.locationDescription, style: secondary),
+                        const SizedBox(height: AppConstants.spacingXs),
+                        Text(info.coordinates, style: secondary),
+                      ],
+                    ),
+                    _HutDetails(
+                      icon: Icons.hiking,
+                      title: info.directionsLabel,
+                      children: [
+                        for (final trail in info.trails) _PlaceRow(place: trail),
+                      ],
+                    ),
+                    _HutDetails(
+                      icon: Icons.landscape_outlined,
+                      title: info.nearbyLabel,
+                      children: [
+                        for (final place in info.nearby) _PlaceRow(place: place),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: AppConstants.spacingMd),
-                Text(
-                  info.description,
-                  style: theme.bodyMedium?.copyWith(height: 1.5),
-                ),
-                const SizedBox(height: AppConstants.spacingMd),
-                Wrap(
-                  spacing: AppConstants.spacingMd,
-                  runSpacing: AppConstants.spacingXs,
-                  children: [
-                    for (final amenity in info.amenities)
-                      _HutFact(
-                        icon: _amenityIcon(amenity.type),
-                        text: amenity.label,
-                        iconColor: AppColors.primary,
-                        textColor: AppColors.text,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spacingSm),
-                const Divider(),
-                _HutDetails(
-                  icon: Icons.map_outlined,
-                  title: info.locationLabel,
-                  children: [
-                    Text(info.locationDescription, style: secondary),
-                    const SizedBox(height: AppConstants.spacingXs),
-                    Text(info.coordinates, style: secondary),
-                  ],
-                ),
-                _HutDetails(
-                  icon: Icons.hiking,
-                  title: info.directionsLabel,
-                  children: [
-                    for (final trail in info.trails) _PlaceRow(place: trail),
-                  ],
-                ),
-                _HutDetails(
-                  icon: Icons.landscape_outlined,
-                  title: info.nearbyLabel,
-                  children: [
-                    for (final place in info.nearby) _PlaceRow(place: place),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },

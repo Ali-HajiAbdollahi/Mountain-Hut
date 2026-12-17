@@ -50,7 +50,7 @@ class TabSelectorButton extends StatelessWidget {
                   textAlign: ellipsis ? null : TextAlign.center,
                   overflow: ellipsis ? TextOverflow.ellipsis : null,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: color,
                   ),

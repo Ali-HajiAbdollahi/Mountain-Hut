@@ -30,7 +30,7 @@ class OverdueBadge extends StatelessWidget {
               count > 99 ? '99+' : '$count',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
             ),

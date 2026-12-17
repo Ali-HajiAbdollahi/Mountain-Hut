@@ -4,8 +4,10 @@ import { transaction } from './transaction.js';
 export function createUserDao(db) {
   // statement for inserting a user; :name, :email, ... are named parameters filled at run time
   const insert = db.prepare(`
-    INSERT INTO users (name, email, phone, role, password, salt, must_change_password)
-    VALUES (:name, :email, :phone, :role, :password, :salt, :must_change_password)`);
+    INSERT INTO users (name, email, phone, role, password, salt, must_change_password,
+                       notes, emergency_contact_name, emergency_contact_phone)
+    VALUES (:name, :email, :phone, :role, :password, :salt, :must_change_password,
+            :notes, :emergency_contact_name, :emergency_contact_phone)`);
   
   // statement to look a user up by email (the column is NOCASE-unique, so the match ignores case)
   const byEmail = db.prepare('SELECT * FROM users WHERE email = ?');
@@ -16,11 +18,14 @@ export function createUserDao(db) {
   // DAO object (exposed to the rest of the server)
   return {
     // returns the new uID. Throws on constraint violations (e.g. duplicate email).
-    // phone, password and salt default to NULL (profiles created by an employee have no password yet)
-    insert({ name, email, phone = null, role, password = null, salt = null, mustChangePassword = false }) {
+    // phone, password and salt default to NULL (profiles created by an employee have no password yet);
+    // so do the optional notes and emergency contact of a hiker (MH-25)
+    insert({ name, email, phone = null, role, password = null, salt = null, mustChangePassword = false,
+      notes = null, emergencyContactName = null, emergencyContactPhone = null }) {
       // Runs the insert; SQLite returns the id of the new row in lastInsertRowid
       const { lastInsertRowid } = insert.run({
         name, email, phone, role, password, salt, must_change_password: mustChangePassword ? 1 : 0,
+        notes, emergency_contact_name: emergencyContactName, emergency_contact_phone: emergencyContactPhone,
       });
       // lastInsertRowid may be a BigInt, so convert it to a plain number
       return Number(lastInsertRowid);

@@ -231,7 +231,7 @@ class _AlertTile extends StatelessWidget {
                       child: Text(
                         overdueLabel(alert),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: color,
                         ),

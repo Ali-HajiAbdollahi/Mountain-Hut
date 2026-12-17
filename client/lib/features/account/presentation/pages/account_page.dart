@@ -158,7 +158,7 @@ class _AccountPageState extends State<AccountPage> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.textSecondary,
-                          fontSize: 10,
+                          fontSize: 12,
                           letterSpacing: 1.2,
                         ),
                       ),
@@ -168,7 +168,7 @@ class _AccountPageState extends State<AccountPage> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: AppColors.disabled,
-                          fontSize: 10,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -271,7 +271,7 @@ class _ProfileHeader extends StatelessWidget {
                       Text(
                         _badge,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -327,11 +327,11 @@ class _RegistryInfo extends StatelessWidget {
           children: [
             Text(
               'REGISTRY INFORMATION',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             Text(
               'Read-only',
-              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -381,7 +381,7 @@ class _InfoRow extends StatelessWidget {
               Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -428,7 +428,7 @@ class _VerifiedCard extends StatelessWidget {
         Expanded(
           child: RichText(
             text: TextSpan(
-              style: const TextStyle(color: AppColors.text, fontSize: 12),
+              style: const TextStyle(color: AppColors.text, fontSize: 13),
               children: [
                 TextSpan(
                   text: _title,

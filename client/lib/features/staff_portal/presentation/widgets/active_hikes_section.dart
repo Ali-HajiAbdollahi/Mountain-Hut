@@ -279,7 +279,7 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
                 'WAYPOINTS',
                 style: TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.8,
                 ),
@@ -299,7 +299,7 @@ class _ActiveHikesSectionState extends State<ActiveHikesSection> {
                       Expanded(
                         child: Text(
                           '${entry.key + 1}. ${entry.value}',
-                          style: const TextStyle(fontSize: 13),
+                          style: const TextStyle(fontSize: 14),
                         ),
                       ),
                     ],

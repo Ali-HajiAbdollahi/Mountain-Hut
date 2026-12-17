@@ -157,15 +157,29 @@ class MountainHutApi {
     body: {'email': email, 'password': password},
   );
 
+  // notes and the emergency contact are optional (MH-25): blank values are left out.
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String phone,
     required String password,
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
   }) => _object(
     'POST',
     ApiEndpoints.users,
-    body: {'name': name, 'email': email, 'phone': phone, 'password': password},
+    body: {
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'password': password,
+      if (notes?.trim().isNotEmpty ?? false) 'notes': notes!.trim(),
+      if (emergencyContactName?.trim().isNotEmpty ?? false)
+        'emergency_contact_name': emergencyContactName!.trim(),
+      if (emergencyContactPhone?.trim().isNotEmpty ?? false)
+        'emergency_contact_phone': emergencyContactPhone!.trim(),
+    },
   );
 
   Future<Map<String, dynamic>> currentUser() =>

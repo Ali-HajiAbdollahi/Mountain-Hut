@@ -30,7 +30,7 @@ class EmailChangesNotice extends StatelessWidget {
             child: Text(
               'If the hut modifies or cancels this reservation, '
               'you will be notified at your registered email address.',
-              style: compact ? const TextStyle(fontSize: 12) : null,
+              style: compact ? const TextStyle(fontSize: 13) : null,
             ),
           ),
         ],

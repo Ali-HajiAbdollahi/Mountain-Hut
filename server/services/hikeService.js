@@ -84,7 +84,12 @@ export function createHikeService(hikes) {
         departure_time: hike.departure_time,
         expected_return: hike.expected_return,
         overdue: true,
-        hiker: { uID: hiker.uID, name: hiker.name, email: hiker.email, phone: hiker.phone ?? null },
+        hiker: {
+          uID: hiker.uID, name: hiker.name, email: hiker.email,
+          phone: hiker.phone ?? null, notes: hiker.notes ?? null,
+        },
+        // The hiker's own contacts above; their optional emergency contact apart (MH-25).
+        emergency_contact: hike.emergency_contact ?? null,
         waypoints: hike.waypoints,
         party_size: hike.party_size,
         participants: hike.participants,

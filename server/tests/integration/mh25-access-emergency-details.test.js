@@ -46,7 +46,11 @@ describe('MH-259 emergency details of a hike', () => {
 
     expect(dao.emergencyDetails(hID)).toEqual({
       ...dao.find(hID),
-      hiker: { uID: 2, name: 'Marco Bianchi', email: 'marco@mail.it', phone: '3332220000' },
+      hiker: {
+        uID: 2, name: 'Marco Bianchi', email: 'marco@mail.it', phone: '3332220000',
+        notes: 'Registered mountain guide',
+      },
+      emergency_contact: { name: 'Giulia Bianchi', phone: '3339990000' },
     });
     expect(dao.emergencyDetails(hID)).toMatchObject({
       ...HIKE,
@@ -63,7 +67,7 @@ describe('MH-259 emergency details of a hike', () => {
   it('the hiker\'s phone is null when the profile has none', () => {
     const { hID } = dao.createWithParty({ uID: 3, ...HIKE }, [], []);
     expect(dao.emergencyDetails(hID).hiker).toEqual({
-      uID: 3, name: 'Sara Verdi', email: 'sara@mail.it', phone: null,
+      uID: 3, name: 'Sara Verdi', email: 'sara@mail.it', phone: null, notes: null,
     });
   });
 

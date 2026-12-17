@@ -31,7 +31,7 @@ class OverdueTag extends StatelessWidget {
             'OVERDUE',
             style: TextStyle(
               color: AppColors.surface,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.8,
             ),

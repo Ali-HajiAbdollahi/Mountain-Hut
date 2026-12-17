@@ -104,8 +104,11 @@ class _AuthScreenState extends State<AuthScreen> {
     String name,
     String email,
     String phone,
-    String password,
-  ) async {
+    String password, {
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
+  }) async {
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
@@ -116,6 +119,9 @@ class _AuthScreenState extends State<AuthScreen> {
         email: email,
         phone: phone,
         password: password,
+        notes: notes,
+        emergencyContactName: emergencyContactName,
+        emergencyContactPhone: emergencyContactPhone,
       );
       if (mounted) widget.onRegister?.call(user);
     } on ApiException catch (error) {

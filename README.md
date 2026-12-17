@@ -6,7 +6,7 @@ We chose GPLv3 because we do not want our code to be reused in proprietary produ
 
 ## Project Overview
 
-Mountain-Hut is a web application for managing reservations and services at a mountain hut. It provides functionality for hikers and hut employees, including account management, reservation creation, modification and cancellation, availability checking, table allocation, staff-assisted bookings, weekly schedules, meal menus, and the registration and monitoring of planned hikes.
+Mountain-Hut is a web application for managing reservations and services at a mountain hut. It provides functionality for hikers, hut employees and the warden, including account management, reservation creation, modification and cancellation, availability checking, table allocation, staff-assisted bookings and changes, weekly schedules, meal menus, and the registration and monitoring of planned hikes, with the emergency details of overdue parties for the warden.
 
 The application is composed of a Flutter web client and a Node.js backend. The backend exposes a REST API and uses SQLite for persistent data storage.
 
@@ -104,6 +104,20 @@ If `database/seed.sql` exists, it is loaded after the schema; it contains sample
 
 **Important:** the initialization script recreates the local database. It should only be used when a fresh database is required. Existing database contents should be backed up before running it.
 
+#### Updating an existing database
+
+A database created before a schema change must be migrated before starting the updated backend: otherwise some queries fail. The scripts in [database/migrations](database/migrations) are numbered and must run once, in order, after the ones already applied. The Sprint 4 migrations, from the repository root:
+
+```sh
+sqlite3 database/mountain_hut.db < database/migrations/018_booking_status.sql          # booking status and change history (MH-13, MH-15)
+sqlite3 database/mountain_hut.db < database/migrations/019_merge_hike_party.sql        # a single table for the party of a hike
+sqlite3 database/mountain_hut.db < database/migrations/020_warden_role.sql             # warden role
+sqlite3 database/mountain_hut.db < database/migrations/021_hike_resolutions.sql        # notices when an overdue hiker comes back (MH-24)
+sqlite3 database/mountain_hut.db < database/migrations/022_user_emergency_contact.sql  # hiker notes and emergency contact (MH-25)
+```
+
+A migration that has already been applied stops with an error (for example `duplicate column name`) and changes nothing. A fresh database created with `init.sh` already has the latest schema and needs no migration. The same scripts apply to the database of the Docker volume.
+
 ### 3. Frontend installation
 
 Open a separate terminal and move to the Flutter client directory:
@@ -158,6 +172,17 @@ The client is then available at:
 ```text
 http://localhost:5173
 ```
+
+Without Chrome installed (`No supported devices found with name or id matching 'chrome'`), serve the client and open the same address in any browser:
+
+```bash
+flutter run -d web-server \
+  --web-hostname localhost \
+  --web-port 5173 \
+  --dart-define=API_BASE_URL=http://localhost:3001/api
+```
+
+After a change to the code, press `R` in the terminal and reload the page.
 
 The `API_BASE_URL` build-time variable specifies the backend API endpoint. The backend's `CLIENT_ORIGIN` configuration must correspond to the address used by the frontend.
 
@@ -351,8 +376,24 @@ The development seed file, `database/seed.sql`, defines the following sample use
 | `marco@mail.it` | `password123` | Hiker    | Can sign in                                            |
 | `sara@mail.it`  | `password123` | Hiker    | Can sign in                                            |
 | `luca@mail.it`  | —              | Hiker    | Profile created by an employee; no password configured |
+| `warden@hut.it` | `password123` | Warden   | Can sign in (Staff Portal, cancellations and emergency details) |
 
 The seed file stores only password hashes and salts; the login password of the sample accounts is `password123`. These accounts are available in the development database (`database/init.sh`), in the end-to-end backend (`npm run start:e2e`) and in the Docker container.
+
+A development database created before the warden was added to the seed can get the same account with:
+
+```sh
+sqlite3 database/mountain_hut.db "INSERT INTO users (name, email, phone, role, password, salt)
+  SELECT 'Walter Warden', 'warden@hut.it', '3331110001', 'warden', password, salt FROM users WHERE uID = 1;"
+```
+
+The seed also contains sample data for the Sprint 4 stories:
+
+- Marco has notes ("Registered mountain guide") and an emergency contact (Giulia Bianchi, 3339990000), shown to the warden when one of his hikes is overdue (MH-25).
+- Booking MH-4 (Luca, lunch on 1 November) was changed by Elena after it was made (MH-13).
+- Booking MH-6 (Marco, lunch on 2 November) was cancelled by the staff with a reason (MH-15): it holds no table, and Marco still sees it as cancelled (MH-14).
+
+All the seed slots are in the past. In the end-to-end backend, a hike that is already overdue can be created for any account with `curl -X POST http://localhost:3002/overdue-hikes -H 'content-type: application/json' -d '{"email":"marco@mail.it","destination":"Rifugio Jervis","minutesLate":150}'`.
 
 Luca's profile represents a hiker registered by an employee without an initial password. This profile cannot be used to log in until the account credentials are configured through the application's supported registration process.
 
@@ -379,12 +420,12 @@ The `features` directory separates the application into functional areas:
 | Feature          | Responsibility                                                                 |
 | ---------------- | ------------------------------------------------------------------------------ |
 | `account`      | User account and profile pages                                                 |
-| `auth`         | Registration, login, and authentication state                                  |
+| `auth`         | Registration (with optional notes and emergency contact), login, password management, and authentication state |
 | `booking`      | Reservation creation and booking-related interfaces                            |
 | `explore`      | Exploration and introductory application pages, meal times and menus           |
 | `hike_registration` | Registration of a planned hike by a hiker, with the party size and members, and confirmation of safe arrival or cancellation |
-| `hiker_portal` | Hiker reservation overview and reservation management                          |
-| `staff_portal` | Employee dashboard, slot management, weekly schedule copy, menus, hiker lookup, staff-assisted bookings, occupancy dashboard, active hikes with their party, and overdue hiker alerts (pop-up, badge and list) |
+| `hiker_portal` | Hiker reservation overview and reservation management, with the changes and cancellations made by the staff |
+| `staff_portal` | Employee dashboard, slot management, weekly schedule copy, menus, hiker lookup, staff-assisted bookings, occupancy dashboard, reservation list with filters, changes and cancellations, active hikes with their party, overdue hiker alerts (pop-up, badge and list), and the emergency details of an overdue hike for the warden |
 
 Features that require data persistence or backend communication use separate data, domain, and presentation layers where applicable. This separation helps isolate user interface components from application logic and API communication.
 
@@ -445,6 +486,15 @@ The implemented functionality is organized around the following user stories.
 | MH-23 | Register party members  | Allows hikers to give, optionally, the party size and the name and phone of some or all of the members when registering a hike. Employees see the party of each active hike ("View party").                                                       |
 | MH-24 | Identify overdue hikers | Alerts employees when a hiker has not confirmed the return 2 hours after the expected return time, and again every hour until 6 hours: a pop-up in the Staff Portal, a badge and a list of overdue hikers, and an optional email to the warden.   |
 
+**Sprint 4**
+
+| ID    | User story               | Main functionality                                                                                                                                                                                                                                          |
+| ----- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MH-13 | Change a reservation     | Allows employees and the warden to change the party size, the requirements and the slot of a reservation until its meal starts. The tables are assigned again (automatically, or chosen by the staff in the same slot), the change is recorded with its author and time, and the hiker is notified by email.     |
+| MH-15 | Cancel a reservation     | Allows the warden to cancel a reservation, with an optional reason. Its seats are released, and the reservation stays in the history as cancelled. The staff can list the reservations of a day, filtered by status.                                   |
+| MH-14 | Receive updates          | Notifies hikers by email when the staff changes or cancels their reservation; My Bookings shows the reservation as modified or cancelled, with the reason of a cancellation.                                                                              |
+| MH-25 | Access emergency details | Allows the warden to open the emergency details of an overdue hike: route, passage points, times, party members with their phones, and the contacts, notes and optional emergency contact the hiker gave at registration. Overdue hikes are highlighted. |
+
 Each user story is covered by backend unit and integration tests, corresponding Flutter unit and integration test files, and end-to-end tests (MH-20 and MH-21 share one end-to-end test file, `mh20_mh21_hike_monitoring_test.dart`).
 
 ## Database
@@ -455,13 +505,14 @@ The database schema is defined in `database/schema.sql`, while `database/seed.sq
 
 The main entities include:
 
-- Users and their roles.
+- Users and their roles (hiker, employee, warden), with the optional notes and emergency contact of a hiker.
 - Service time slots.
 - Tables and their seating capacity.
-- Reservations and their table allocations.
+- Reservations and their table allocations, with their status (active or cancelled) and change history (who and when).
 - Reservation requirements.
 - Slot menus.
-- Planned hikes and their intermediate passage points.
+- Planned hikes, their intermediate passage points and their party members.
+- Overdue hike alerts and their acknowledgements.
 - Password reset tokens (only their hash is stored).
 
 The database enforces relational constraints through primary keys, foreign keys, uniqueness constraints, and validation rules. Foreign-key enforcement must be enabled on every database connection.

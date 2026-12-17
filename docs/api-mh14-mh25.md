@@ -139,8 +139,10 @@ when `overdue` is true. On `409`, close the details and refresh the active list.
     "uID": 7,
     "name": "Alex Example",
     "email": "alex@example.org",
-    "phone": null
+    "phone": null,
+    "notes": "Registered mountain guide"
   },
+  "emergency_contact": { "name": "Jo Example", "phone": "+39 000 000 0001" },
   "waypoints": [{ "position": 1, "name": "Old Bridge" }],
   "party_size": 4,
   "participants": [
@@ -150,7 +152,8 @@ when `overdue` is true. On `409`, close the details and refresh the active list.
 }
 ```
 
-- `hiker` contains the registered hiker's ID, name, email and phone. The phone can be `null`.
+- `hiker` contains the registered hiker's ID, name, email, phone and notes given at registration. The phone and the notes can be `null`.
+- `emergency_contact` is the optional emergency contact of that hiker, `{name, phone}`, or `null` when none was given.
 - `party_size` can be `null` or exceed the number of named participants.
   A participant without a phone omits the `phone` field. Both ordered arrays can be empty.
 

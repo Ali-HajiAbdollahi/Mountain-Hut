@@ -138,7 +138,7 @@ class AppBottomNavigation extends StatelessWidget {
                             color: item.tab == selectedTab
                                 ? AppColors.primary
                                 : AppColors.textSecondary,
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: item.tab == selectedTab
                                 ? FontWeight.w600
                                 : FontWeight.normal,

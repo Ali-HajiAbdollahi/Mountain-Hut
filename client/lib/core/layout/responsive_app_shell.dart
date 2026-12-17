@@ -36,8 +36,15 @@ class ResponsiveAppShell extends StatelessWidget {
             ? constraints.maxHeight
             : 0.0;
 
-        return ColoredBox(
-          color: AppColors.background,
+        // Glacier sky fading into the mist of the valley.
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [AppColors.sky, AppColors.background],
+            ),
+          ),
           child: Center(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: horizontalInset),
@@ -60,9 +67,9 @@ class ResponsiveAppShell extends StatelessWidget {
                       boxShadow: isDesktop
                           ? const [
                               BoxShadow(
-                                color: Color(0x0A161616),
-                                blurRadius: 18,
-                                offset: Offset(0, 6),
+                                color: Color(0x1417302A),
+                                blurRadius: 28,
+                                offset: Offset(0, 10),
                               ),
                             ]
                           : null,
