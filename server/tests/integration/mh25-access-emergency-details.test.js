@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { addEmployee, addHiker, createTestContext, freezeTime, loginAs, NOW } from '../helpers/app.js';
+import { addEmployee, addHiker, createTestContext, freezeTime, loginAs, NOW, PASSWORD } from '../helpers/app.js';
 import { openDb } from '../../db.js';
 import { createHikeDao } from '../../dao/hikeDao.js';
 
@@ -168,6 +168,35 @@ describe('GET /api/hikes/:id/emergency', () => {
         { position: 2, name: 'Luca Neri' },
       ],
     });
+  });
+
+  it('the warden gets the notes and the emergency contact given by the hiker at registration', async () => {
+    const res = await request(ctx.app).post('/api/users').send({
+      name: 'Luca Neri', email: 'luca@mail.it', phone: '3334440000', password: PASSWORD,
+      notes: 'Registered mountain guide',
+      emergency_contact_name: 'Giulia Neri', emergency_contact_phone: '3339990000',
+    });
+    expect(res.status).toBe(201);
+    marco = res.body;
+    const hID = hike({ departure_time: '2026-12-01 05:00', expected_return: '2026-12-01 07:00' });
+
+    expect((await emergency(hID)).body).toMatchObject({
+      hiker: { name: 'Luca Neri', phone: '3334440000', notes: 'Registered mountain guide' },
+      emergency_contact: { name: 'Giulia Neri', phone: '3339990000' },
+    });
+  });
+
+  it('notes and emergency contact are null when the hiker did not give them', async () => {
+    expect((await emergency(overdue)).body).toMatchObject({ hiker: { notes: null }, emergency_contact: null });
+  });
+
+  it('a registration with an incomplete emergency contact is refused', async () => {
+    const res = await request(ctx.app).post('/api/users').send({
+      name: 'Luca Neri', email: 'luca@mail.it', phone: '3334440000', password: PASSWORD,
+      emergency_contact_name: 'Giulia Neri',
+    });
+    expect(res.status).toBe(400);
+    expect(ctx.db.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'luca@mail.it'").get().n).toBe(0);
   });
 
   it('a hike without party information has no waypoints and no participants', async () => {

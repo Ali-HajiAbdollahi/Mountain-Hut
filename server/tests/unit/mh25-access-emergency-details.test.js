@@ -1,9 +1,10 @@
-// MH-25 Access emergency details — unit tests (overdue check, hike service with a fake DAO)
+// MH-25 Access emergency details — unit tests (overdue check, hike and auth services with a fake DAO)
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { isPastExpectedReturn } from '../../domain/hikeStatus.js';
+import { createAuthService } from '../../services/authService.js';
 import { createHikeService } from '../../services/hikeService.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../errors.js';
 
 const warden = { uID: 9, role: 'warden' };
 const NOW = Date.parse('2026-12-01T15:00:00Z');
@@ -74,6 +75,17 @@ describe('hikeService.emergencyDetails', () => {
     expect(run().hiker.phone).toBeNull();
   });
 
+  it('adds the notes and the emergency contact of the hiker, when given', () => {
+    const { run } = open(details({
+      hiker: { uID: 7, name: 'Marco Bianchi', email: 'marco@mail.it', phone: null, notes: 'Mountain guide' },
+      emergency_contact: { name: 'Giulia Bianchi', phone: '3339990000' },
+    }));
+    expect(run()).toMatchObject({
+      hiker: { notes: 'Mountain guide' },
+      emergency_contact: { name: 'Giulia Bianchi', phone: '3339990000' },
+    });
+  });
+
   it('keeps an unknown party and an empty list of waypoints', () => {
     const { run } = open(details({ party_size: null, participants: [], waypoints: [] }));
     expect(run()).toMatchObject({ party_size: null, participants: [], waypoints: [] });
@@ -99,5 +111,47 @@ describe('hikeService.emergencyDetails', () => {
     const { run } = open(details(extra));
     expect(run).toThrow(ConflictError);
     expect(run).toThrow('Emergency details are only available for overdue hikes');
+  });
+});
+
+describe('authService.register — optional notes and emergency contact', () => {
+  const register = optional => {
+    const dao = { insert: vi.fn(() => 7), findById: vi.fn(() => ({ uID: 7, role: 'hiker' })) };
+    const run = () => createAuthService(dao).register({
+      name: 'Marco Bianchi', email: 'marco@mail.it', phone: '3332220000', password: 'password123', ...optional,
+    });
+    return { dao, run };
+  };
+  const saved = optional => {
+    const { dao, run } = register(optional);
+    run();
+    const { notes, emergencyContactName, emergencyContactPhone } = dao.insert.mock.calls[0][0];
+    return [notes, emergencyContactName, emergencyContactPhone];
+  };
+
+  it('saves them without the surrounding spaces', () => {
+    expect(saved({
+      notes: ' Mountain guide ', emergency_contact_name: ' Giulia ', emergency_contact_phone: ' 3339990000 ',
+    })).toEqual(['Mountain guide', 'Giulia', '3339990000']);
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { notes: null, emergency_contact_name: null, emergency_contact_phone: null }],
+    ['blank', { notes: ' ', emergency_contact_name: '', emergency_contact_phone: '  ' }],
+  ])('saves nothing when they are %s', (_, optional) => {
+    expect(saved(optional)).toEqual([null, null, null]);
+  });
+
+  it.each([
+    ['a contact without a phone', { emergency_contact_name: 'Giulia' }, 'both a name and a phone'],
+    ['a contact without a name', { emergency_contact_name: ' ', emergency_contact_phone: '333' }, 'both a name and a phone'],
+    ['notes that are not text', { notes: 5 }, 'notes must be a string'],
+    ['notes that are too long', { notes: 'x'.repeat(501) }, 'notes must be at most 500 characters'],
+  ])('refuses %s', (_, optional, message) => {
+    const { dao, run } = register(optional);
+    expect(run).toThrow(ValidationError);
+    expect(run).toThrow(message);
+    expect(dao.insert).not.toHaveBeenCalled();
   });
 });

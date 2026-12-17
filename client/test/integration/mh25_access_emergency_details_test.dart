@@ -1,8 +1,11 @@
-// MH-25 Access emergency details — integration tests (warden pages and emergency details, fake API)
+// MH-25 Access emergency details — integration tests (warden pages, emergency details and hiker registration, fake API)
 import 'package:client/core/constants/hut_information.dart';
 import 'package:client/core/navigation/app_navigation.dart';
 import 'package:client/core/network/mountain_hut_api.dart';
 import 'package:client/features/account/presentation/pages/account_page.dart';
+import 'package:client/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:client/features/auth/domain/entities/auth_context.dart';
+import 'package:client/features/auth/presentation/pages/auth_screen.dart';
 import 'package:client/features/explore/presentation/pages/explore_page.dart';
 import 'package:client/features/staff_portal/presentation/pages/active_hikes_page.dart';
 import 'package:client/features/staff_portal/presentation/pages/emergency_details_page.dart';
@@ -52,6 +55,25 @@ class WardenApi extends FakeApi {
     calls.add(Call('hikeEmergencyDetails', {'id': id}));
     if (emergencyError != null) throw emergencyError!;
     return emergency;
+  }
+
+  @override
+  Future<Map<String, dynamic>> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    String? notes,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
+  }) async {
+    calls.add(Call('register', {
+      'name': name,
+      'notes': notes,
+      'emergencyContactName': emergencyContactName,
+      'emergencyContactPhone': emergencyContactPhone,
+    }));
+    return {'uID': 2, 'name': name, 'role': 'hiker'};
   }
 
   @override
@@ -158,6 +180,18 @@ void main() {
       }
     });
 
+    testWidgets('show the notes and the emergency contact of the hiker', (tester) async {
+      api.emergency = {
+        ...api.emergency,
+        'hiker': {...api.emergency['hiker'] as Map<String, dynamic>, 'notes': 'Mountain guide'},
+        'emergency_contact': {'name': 'Giulia Bianchi', 'phone': '3339990000'},
+      };
+      await openDetails(tester);
+      expect(inSection('contact', find.text('Mountain guide')), findsOneWidget);
+      expect(inSection('person', find.text('Giulia Bianchi')), findsOneWidget);
+      expect(inSection('person', find.text('3339990000')), findsOneWidget);
+    });
+
     testWidgets('say which information was not given', (tester) async {
       api.emergency = {
         ...api.emergency,
@@ -168,6 +202,8 @@ void main() {
       };
       await openDetails(tester);
       expect(inSection('contact', find.text('Not provided')), findsOneWidget);
+      expect(inSection('contact', find.text('Notes')), findsNothing);
+      expect(inSection('person', find.text('No emergency contact provided')), findsOneWidget);
       expect(inSection('route', find.text('No waypoints recorded')), findsOneWidget);
       expect(inSection('party', find.text('Not specified')), findsOneWidget);
       expect(inSection('party', find.text('No additional participants listed')), findsOneWidget);
@@ -207,6 +243,72 @@ void main() {
       api.emergencyError = null;
       await tap(tester, find.text('Retry'));
       expect(inSection('contact', find.text('Marco Bianchi')), findsOneWidget);
+    });
+  });
+
+  group('Hiker registration', () {
+    Finder field(String hint) => find.widgetWithText(TextFormField, hint);
+    final notes = field('e.g. Registered mountain guide');
+    final contactName = field('Anna Rostova');
+    final contactPhone = field('+43 664 7654321');
+
+    Future<void> openForm(WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        AuthScreen(authContext: AuthContext.tableReservation, authRepository: AuthRepositoryImpl(api)),
+      );
+      await tester.enterText(field('Elena Rostova'), 'Marco Bianchi');
+      await tester.enterText(field('elena.rostova@alps.org'), 'marco@mail.it');
+      await tester.enterText(field('+43 664 1234567'), '3332220000');
+      await tester.enterText(field('••••••••••••'), 'password123');
+    }
+
+    Future<void> submit(WidgetTester tester) => tap(tester, find.text('Create Account & Continue Booking'));
+
+    testWidgets('sends the notes and the emergency contact', (tester) async {
+      await openForm(tester);
+      await tester.enterText(notes, 'Mountain guide');
+      await tester.enterText(contactName, ' Giulia Bianchi ');
+      await tester.enterText(contactPhone, '3339990000');
+      await submit(tester);
+      expect(api.called('register').single.args, {
+        'name': 'Marco Bianchi',
+        'notes': 'Mountain guide',
+        'emergencyContactName': 'Giulia Bianchi',
+        'emergencyContactPhone': '3339990000',
+      });
+    });
+
+    testWidgets('does not require them', (tester) async {
+      await openForm(tester);
+      await submit(tester);
+      expect(api.called('register').single.args, {
+        'name': 'Marco Bianchi',
+        'notes': null,
+        'emergencyContactName': null,
+        'emergencyContactPhone': null,
+      });
+    });
+
+    testWidgets('asks for the missing half of the emergency contact', (tester) async {
+      await openForm(tester);
+      await tester.enterText(contactName, 'Giulia Bianchi');
+      await submit(tester);
+      expect(find.text('Add the phone of your emergency contact'), findsOneWidget);
+
+      await tester.enterText(contactName, '');
+      await tester.enterText(contactPhone, '3339990000');
+      await submit(tester);
+      expect(find.text('Add the name of your emergency contact'), findsOneWidget);
+      expect(api.called('register'), isEmpty);
+    });
+
+    testWidgets('refuses notes that are too long', (tester) async {
+      await openForm(tester);
+      await tester.enterText(notes, 'x' * 501);
+      await submit(tester);
+      expect(find.text('Notes must be at most 500 characters'), findsOneWidget);
+      expect(api.called('register'), isEmpty);
     });
   });
 
